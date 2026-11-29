@@ -9,6 +9,19 @@
 % Private implementation
 % ============================================================
 
+\newcommand\providetikzstyle[2]{%
+  \pgfkeysifdefined{/tikz/#1/.@cmd}{}{%
+    \tikzset{#1/.style={#2}}%
+  }%
+}
+
+\providetikzstyle{fill highlighted}{}
+\providetikzstyle{draw highlighted}{}
+\providetikzstyle{text highlighted}{}
+\providetikzstyle{highlighted}{fill highlighted,draw highlighted,text highlighted}
+
+
+
 % State and storage
 \newcounter{arrays@id}
 
