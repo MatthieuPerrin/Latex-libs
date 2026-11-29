@@ -136,7 +136,7 @@
   \tikz[baseline=(n.base)]{%
     \node[inner xsep=0pt, inner ysep=0pt, outer sep=0pt, rounded corners] (n) {#2};%
     \begin{pgfonlayer}{background}%
-      \node[rounded corners, fit=(n), inner xsep=1.5pt, inner ysep=1pt, outer sep=0pt, #1, fill highlighted] (bg) {};%
+      \node[rounded corners, fit=(n), inner xsep=1.5pt, inner ysep=1pt, outer sep=0pt, minimum height=1.1em, #1, fill highlighted] (bg) {};%
     \end{pgfonlayer}%
     \pgfresetboundingbox%
     \useasboundingbox (n.south west) rectangle (n.north east);%
@@ -198,7 +198,6 @@
 
 
 
-
 \newcommand\overlays@text{}
  
 \newcommand<>\overlay@on[1]{\onlyb#2{\renewcommand\overlays@text{#1}}}
@@ -215,17 +214,6 @@
 }
 
 \usetikzlibrary{fit,backgrounds,automata,positioning,overlay-beamer-styles,matrix,shapes}
-
-
-
-
-
-
-
-
-
-
-
 
 \let\beamer@origfootnote\footnote
 \newcommand<>\myfootnote[2][frame]{\beamer@origfootnote#3[#1]{#2}}
