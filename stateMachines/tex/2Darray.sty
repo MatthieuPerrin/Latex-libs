@@ -1,80 +1,518 @@
-% SPDX-License-Identifier: CC-BY-SA-4.0
-% Author: Matthieu Perrin
- 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{2Darray}[2025/06/08 Package for simple arrays in tikz]
- 
-\RequirePackage{keyval}
-\RequirePackage{etoolbox}
-\RequirePackage{xparse}
+\ProvidesPackage{2Darray}[2026/11/29 Extensible arrays in TikZ]
+
 \RequirePackage{tikz}
+\RequirePackage{etoolbox}
+\usetikzlibrary{calc,fit}
 
+% ============================================================
+% Private implementation
+% ============================================================
 
-\newcommand\array@column@width{1}
-\newcommand\array@column@height{1}
-\newcommand\array@column@header{}
-\define@key{array@column@options}{width}{\edef\array@column@width{#1}}
-\define@key{array@column@options}{height}{\edef\array@column@height{#1}}
-\define@key{array@column@options}{header}{\edef\array@column@header{#1}}
- 
+% State and storage
+\newcounter{arrays@id}
+
+\newcounter{arrays@columns@counter}
 \newcounter{arrays@lines@counter}
-\tikzset{
-  2Darray/.style={
-    execute at begin scope={\coordinate (2Darray@col)  at (0,0);},
-  },
+\newcount\array@remaining
+
+\newlength{\array@size}
+\newlength{\array@start}
+\newlength{\array@end}
+\newlength{\array@boxwidth}
+\newlength{\array@boxheight}
+\newlength{\array@textwidth}
+\newlength{\array@sub}
+\newlength{\array@skip}
+
+\newif\ifarray@open@north
+\newif\ifarray@open@south
+\newif\ifarray@open@east
+\newif\ifarray@open@west
+\newif\ifarray@savedround
+
+
+\pgfkeys{
+  /array/strip/.is family,
+  /array/strip,
+  size/.store in=\array@dimension,
+  skip/.store in=\array@spacing,
+  repeat/.store in=\array@repeat,
+  cell/.store in=\array@cellstyle,
+  defaults/.style={size=1, skip=0pt, repeat=1, cell={}}
 }
- 
-\newcommand\arrayColumn[2][]{
+
+\pgfkeys{
+  /array/row/.is family,
+  /array/row,
+  height/.style={/array/strip/size={#1}},
+  skip/.style={/array/strip/skip={#1}},
+  repeat/.style={/array/strip/repeat={#1}},
+  cell/.style={/array/strip/cell={#1}}
+}
+
+\pgfkeys{
+  /array/column/.is family,
+  /array/column,
+  width/.style={/array/strip/size={#1}},
+  skip/.style={/array/strip/skip={#1}},
+  repeat/.style={/array/strip/repeat={#1}},
+  cell/.style={/array/strip/cell={#1}}
+}
+
+\newcommand\array@parse[2]{%
+  \pgfqkeys{/array/strip}{defaults}%
+  \pgfqkeys{/array/#1}{#2}%
+}
+
+% Global storage is necessary inside TikZ nodes and foreach groups.
+\newcommand\array@store[2]{\csxdef{array@\array@id @#1}{#2}}
+\newcommand\array@get[1]{\csuse{array@\array@id @#1}}
+
+\newcommand\array@init[1]{%
+  \stepcounter{arrays@id}%
+  \edef\array@id{\arabic{arrays@id}}%
+  \setcounter{arrays@columns@counter}{0}%
+  \setcounter{arrays@lines@counter}{0}%
+  \array@initaxis{x}%
+  \array@initaxis{y}%
+  \def\array@name{#1}%
+  \array@store{current/row}{0}%
+  \array@store{current/column}{0}%
+}
+
+% Geometry: dimension or multiple of the corresponding TikZ axis.
+\newcommand\array@length[3]{%
+  \pgfmathparse{#3}%
+  \ifpgfmathunitsdeclared
+    #1=\pgfmathresult pt\relax
+  \else
+    \edef\array@factor{\pgfmathresult}%
+    \ifx#2x%
+      \pgfextractx{#1}{\pgfpointxy{\array@factor}{0}}%
+    \else
+      \pgfextracty{#1}{\pgfpointxy{0}{\array@factor}}%
+    \fi
+  \fi
+}
+
+% Each axis stores a half-open interval [min,max) of declared strips.
+% The geometric bounds remain independent of the strip indices.
+\newcommand\array@initaxis[1]{%
+  \array@store{#1/min}{0}%
+  \array@store{#1/max}{0}%
+  \array@store{#1/lower}{0pt}%
+  \array@store{#1/upper}{0pt}%
+}
+
+% Store a strip: axis, index, style macro.
+\newcommand\array@storestrip[3]{%
+  \array@store{#1/#2/start}{\the\array@start}%
+  \array@store{#1/#2/end}{\the\array@end}%
+  \global\expandafter\let
+    \csname array@\array@id @#1/#2/style\endcsname#3%
+}
+
+% Append/prepend: axis, dimension, skip, style macro.
+% The skip separates the new strip from the existing geometry.
+\newcommand\array@append[4]{%
   \begingroup
-  \setkeys{array@column@options}{#1}%
-  \coordinate (2Darray@col-west) at (2Darray@col);
-  \coordinate (2Darray@col-east) at ($(2Darray@col)+(\array@column@width,0)$);
-  \coordinate (2Darray@col) at (2Darray@col-east);
-  \ifdefempty{\array@column@header}{}{\node[anchor=mid, yshift=1.1ex] at ($.5*(2Darray@col-west)+.5*(2Darray@col-east)$)  {\array@column@header};}
-  \setcounter{arrays@lines@counter}{0}
-  #2
+    \array@length{\array@size}{#1}{#2}%
+    \array@length{\array@skip}{#1}{#3}%
+    \edef\array@index{\array@get{#1/max}}%
+    \array@start=\dimexpr\array@get{#1/upper}+\array@skip\relax
+    \array@end=\dimexpr\array@start+\array@size\relax
+    \array@storestrip{#1}{\array@index}{#4}%
+    \array@store{#1/max}{\number\numexpr\array@index+1\relax}%
+    \array@store{#1/upper}{\the\array@end}%
   \endgroup
 }
- 
-\newcommand\arrayLine[2][]{
-  \edef\north{-\thearrays@lines@counter}
-  \stepcounter{arrays@lines@counter}
-  \edef\south{-\thearrays@lines@counter}
-  \path let \p1=(2Darray@col-west), \p2=(2Darray@col-east) in node[fit={(\x1,\north)(\x2,\south)}, inner sep=0, outer sep=0] (2Darray@box) {};
-  \node[#1, fill highlighted, draw=none, fit=(2Darray@box), inner sep=0, outer sep=0] {};
-  \node[draw, #1, draw highlighted, fill=none, fit=(2Darray@box), inner sep=0, outer sep=0] {};
-  \path let \p1=(2Darray@col-west), \p2=(2Darray@col-east) in 
-  node[#1, text highlighted, draw=none, fill=none, text width=\dimexpr\x2-\x1-4pt\relax, minimum height=1, align=center, inner sep=0pt, outer sep=0] at (2Darray@box.center) {#2};
+
+\newcommand\array@prepend[4]{%
+  \begingroup
+    \array@length{\array@size}{#1}{#2}%
+    \array@length{\array@skip}{#1}{#3}%
+    \edef\array@index{\number\numexpr\array@get{#1/min}-1\relax}%
+    \array@end=\dimexpr\array@get{#1/lower}-\array@skip\relax
+    \array@start=\dimexpr\array@end-\array@size\relax
+    \array@storestrip{#1}{\array@index}{#4}%
+    \array@store{#1/min}{\array@index}%
+    \array@store{#1/lower}{\the\array@start}%
+  \endgroup
+}
+
+% Ensure a strip: axis, index, dimension, skip, style macro.
+% Intermediate strips are declared with default geometry.
+\newcommand\array@ensurestrip[5]{%
+  \whileboolexpr{test {\ifnumcomp{\array@get{#1/max}}{<}{#2}}}{%
+    \array@append{#1}{1}{0pt}{\@empty}%
+  }%
+  \whileboolexpr{test {\ifnumcomp{\array@get{#1/min}}{>}{#2+1}}}{%
+    \array@prepend{#1}{1}{0pt}{\@empty}%
+  }%
+  \ifnumcomp{\array@get{#1/max}}{=}{#2}{%
+    \array@append{#1}{#3}{#4}{#5}%
+  }{%
+    \ifnumcomp{\array@get{#1/min}}{>}{#2}{%
+      \array@prepend{#1}{#3}{#4}{#5}%
+    }{}%
+  }%
+}
+
+% Declare strips at the positive end of an axis.
+\newcommand\array@declare[3]{%
+  \begingroup
+    \array@parse{#2}{#3}%
+    \array@remaining=\numexpr\array@repeat\relax
+    \whileboolexpr{test {\ifnumcomp{\array@remaining}{>}{0}}}{%
+      \array@append{#1}{\array@dimension}{\array@spacing}{\array@cellstyle}%
+      \advance\array@remaining by -1\relax
+    }%
+  \endgroup
+}
+
+% Orientation of the cursor (local to the enclosing TeX/TikZ scope).
+\newcommand\array@setfront[4]{%
+  \def\array@front{#1}%
+  \def\array@back{#2}%
+  \def\array@right{#3}%
+  \def\array@left{#4}%
+}
+\array@setfront{east}{west}{south}{north}
+
+% Cursor: current position and next position to fill.
+\newcommand\array@nextcell{%
+  \array@name-\arabic{arrays@lines@counter}-\arabic{arrays@columns@counter}%
+}
+\newcommand\array@setcurrent[2]{%
+  \array@store{current/row}{\number\numexpr#1\relax}%
+  \array@store{current/column}{\number\numexpr#2\relax}%
+}
+\newcommand\array@setnext[2]{%
+  \setcounter{arrays@lines@counter}{#1}%
+  \setcounter{arrays@columns@counter}{#2}%
+}
+\newcommand\array@moveto[2]{%
+  \array@setnext{#1}{#2}%
+  \array@setcurrent{\value{arrays@lines@counter}}{\value{arrays@columns@counter}}%
+}
+\newcommand\array@move[2]{%
+  \array@moveto{\numexpr\array@get{current/row}+#1\relax}%
+               {\numexpr\array@get{current/column}+#2\relax}%
+}
+% Materialize only the requested rectangle. Low-level PGF is necessary
+% because this can run while TikZ is parsing another node.
+\newcommand\array@ensurecell[2]{%
+  \array@ensurestrip{y}{#1}{1}{0pt}{\@empty}%
+  \array@ensurestrip{x}{#2}{1}{0pt}{\@empty}%
+  \ifcsundef{array@\array@id @cell/#1/#2}{%
+    \pgfinterruptpath
+      \pgfkeys{/pgf/inner sep=0pt,/pgf/outer sep=0pt,
+        /pgf/minimum width=\dimexpr\array@get{x/#2/end}-\array@get{x/#2/start}\relax,
+        /pgf/minimum height=\dimexpr\array@get{y/#1/end}-\array@get{y/#1/start}\relax}%
+      \pgftransformshift{\pgfpoint
+        {\dimexpr(\array@get{x/#2/end}+\array@get{x/#2/start})/2\relax}%
+        {\dimexpr0pt-(\array@get{y/#1/end}+\array@get{y/#1/start})/2\relax}}%
+      \pgfnode{rectangle}{center}{}{\array@name-#1-#2}{\pgfusepath{discard}}%
+    \endpgfinterruptpath
+    \array@store{cell/#1/#2}{1}%
+  }{}%
+}
+
+\newcommand\array@preparerow[1]{%
+  \begingroup
+    \array@parse{row}{#1}%
+    \edef\array@r{\arabic{arrays@lines@counter}}%
+    \ifboolexpr{
+      test {\ifnumcomp{\array@r}{<}{\array@get{y/min}}}
+      or
+      not test {\ifnumcomp{\array@r}{<}{\array@get{y/max}}}
+    }{%
+      \array@ensurestrip{y}{\array@r}%
+        {\array@dimension}{\array@spacing}{\array@cellstyle}%
+    }{%
+      % The current row already exists.
+      \ifx\array@cellstyle\@empty
+      \else
+        \csletcs{array@oldstyle}{array@\array@id @y/\array@r/style}%
+        \csxdef{array@\array@id @y/\array@r/style}{%
+          \expandonce{\array@oldstyle},%
+          \expandonce{\array@cellstyle}%
+        }%
+      \fi
+    }%
+  \endgroup
+}
+
+% Rendering: fit box and the inherited styles of the current cell.
+\newcommand\array@fitbox[1]{%
+  \pgfextractx{\array@boxwidth}{\pgfpointanchor{#1}{east}}%
+  \pgfextractx{\array@sub}{\pgfpointanchor{#1}{west}}%
+  \addtolength{\array@boxwidth}{-\array@sub}%
+  \setlength{\array@textwidth}{\dimexpr\array@boxwidth-2\dimexpr\pgfkeysvalueof{/pgf/inner xsep}\relax\relax}%
+  \pgfextracty{\array@boxheight}{\pgfpointanchor{#1}{north}}%
+  \pgfextracty{\array@sub}{\pgfpointanchor{#1}{south}}%
+  \addtolength{\array@boxheight}{-\array@sub}%
+  \tikzset{
+    minimum width=\array@boxwidth,
+    minimum height=\array@boxheight,
+    text width=\array@textwidth,
+    at={(#1.center)},
+    anchor=center,
+    outer sep=0pt,
+  }%
+}
+
+\newcommand\array@applystyle[1]{%
+  \csletcs{array@localstyle}{array@\array@id @#1/style}%
+  \expandafter\tikzset\expandafter{\array@localstyle}%
+}
+
+\newcommand\array@fitcurrent{\array@fitbox{\array@target}}
+\newcommand\array@selectcell{%
+  \edef\array@target{\array@nextcell}%
+  \edef\array@r{\arabic{arrays@lines@counter}}%
+  \edef\array@c{\arabic{arrays@columns@counter}}%
+  \array@ensurecell{\array@r}{\array@c}%
+  \array@setcurrent{\array@r}{\array@c}%
+}
+\newcommand\array@remembercell{%
+  \array@setcurrent{\array@r}{\array@c}%
+  \array@store{lastcell}{\array@target}%
+}
+
+% Open borders and cell shape.
+\newcommand\array@corner[1]{%
+  \csname pgf@anchor@rectangle@#1\endcsname
+}
+
+\newcommand\array@ifopen[1]{%
+  \csname ifarray@open@#1\endcsname
+    \expandafter\@firstoftwo
+  \else
+    \expandafter\@secondoftwo
+  \fi
+}
+
+\newcommand\array@side[4]{%
+  \array@ifopen{#1}{}{%
+    \array@ifopen{#2}{%
+      \pgfpathmoveto{\array@corner{#3}}%
+    }{}%
+    \pgfpathlineto{\array@corner{#4}}%
+  }%
+}
+
+\newcommand\array@border{%
+  \ifarray@open@west
+    \array@border@from@north
+  \else\ifarray@open@north
+    \array@border@from@east
+  \else\ifarray@open@east
+    \array@border@from@south
+  \else\ifarray@open@south
+    \array@border@from@west
+  \else
+    \pgfpathmoveto{\array@corner{north west}}%
+    \pgfpathlineto{\array@corner{north east}}%
+    \pgfpathlineto{\array@corner{south east}}%
+    \pgfpathlineto{\array@corner{south west}}%
+    \pgfpathclose
+  \fi\fi\fi\fi
+}
+
+\newcommand\array@fillcorner[3]{%
+  \array@ifopen{#1}{\pgf@arccornersfalse}{}%
+  \array@ifopen{#2}{\pgf@arccornersfalse}{}%
+  #3%
+  \ifarray@savedround
+    \pgf@arccornerstrue
+  \else
+    \pgf@arccornersfalse
+  \fi
+}
+
+\newcommand\array@fillpath{%
+  \ifpgf@arccorners
+    \array@savedroundtrue
+  \else
+    \array@savedroundfalse
+  \fi
+  \pgfpathmoveto{\array@corner{north west}}%
+  \array@fillcorner{north}{east}{%
+    \pgfpathlineto{\array@corner{north east}}}%
+  \array@fillcorner{east}{south}{%
+    \pgfpathlineto{\array@corner{south east}}}%
+  \array@fillcorner{south}{west}{%
+    \pgfpathlineto{\array@corner{south west}}}%
+  \array@fillcorner{west}{north}{%
+    \pgfpathclose}%
 }
 
 
 
+\newcommand\array@border@north{\array@side{north}{west}{north west}{north east}}
+\newcommand\array@border@east {\array@side{east}{north}{north east}{south east}}
+\newcommand\array@border@south{\array@side{south}{east}{south east}{south west}}
+\newcommand\array@border@west {\array@side{west}{south}{south west}{north west}}
 
+\newcommand\array@border@from@north{\array@border@north\array@border@from@east}
+\newcommand\array@border@from@east{\array@border@east\array@border@south\array@border@west}
+\newcommand\array@border@from@south{\array@border@south\array@border@west\array@border@north}
+\newcommand\array@border@from@west{\array@border@west\array@border@north\array@border@east}
 
+\pgfdeclareshape{array rectangle}{
+  \inheritsavedanchors[from=rectangle]
+  \inheritanchorborder[from=rectangle]
 
-\usepackage{array}
-\newcolumntype\math[1]{>{\(}#1<{\)}}
-\newcounter{iteration}
- 
-\newcommand*\tableonly{%
-  \omit\@ifnextchar<\table@only\table@@only%
-}%
-\protected\long\def\table@only<#1>#2{%
-  \gdef\beamer@doifnotinframe{\cr}%
-  \def\beamer@doifinframe{\cr#2}%
-  \beamer@masterdecode{#1}%
-  \beamer@donow
-}%
-\protected\long\def\table@@only#1{%
-  \beamer@ifnextcharospec{\table@@@only{#1}}{\cr#1}%
-}%
-\long\def\table@@@only#1<#2>{%
-  \gdef\beamer@doifnotinframe{\cr}%
-  \def\beamer@doifinframe{\cr#1}%
-  \beamer@masterdecode{#2}%
-  \beamer@donow
-}%
+  \inheritanchor[from=rectangle]{center}
+  \inheritanchor[from=rectangle]{text}
+  \inheritanchor[from=rectangle]{base}
+  \inheritanchor[from=rectangle]{mid}
+  \inheritanchor[from=rectangle]{north}
+  \inheritanchor[from=rectangle]{south}
+  \inheritanchor[from=rectangle]{east}
+  \inheritanchor[from=rectangle]{west}
+  \inheritanchor[from=rectangle]{north east}
+  \inheritanchor[from=rectangle]{north west}
+  \inheritanchor[from=rectangle]{south east}
+  \inheritanchor[from=rectangle]{south west}
 
+  \behindbackgroundpath{
+    \tikz@mode@fillfalse
+    \tikz@mode
+    \iftikz@mode@fill
+    \array@fillpath
+    \pgfusepath{fill}
+    \fi
+  }
+
+  \backgroundpath{
+    \tikz@addmode{\tikz@mode@fillfalse}%
+    \array@border
+  }
+}
+
+% ============================================================
+% Public interface
+% ============================================================
+
+% Grid declaration.
+\newcommand\newcolumn[1][]{%
+  \array@declare{x}{column}{#1}%
+}
+
+\newcommand\newrow[1][]{%
+  \array@declare{y}{row}{#1}%
+}
+
+% Cursor movements: row, column.
+\newcommand\moveeast[1][1]{\array@move{0}{#1}}
+\newcommand\movewest[1][1]{\array@move{0}{-#1}}
+\newcommand\movesouth[1][1]{\array@move{#1}{0}}
+\newcommand\movenorth[1][1]{\array@move{-#1}{0}}
+\newcommand\movefront{\csname move\array@front\endcsname}
+\newcommand\moveback {\csname move\array@back\endcsname}
+\newcommand\moverightward{\csname move\array@right\endcsname}
+\newcommand\moveleftward {\csname move\array@left\endcsname}
+% Relative displacement: right, front (row, column when facing east).
+\newcommand\moveby[2]{\moverightward[#1]\movefront[#2]}
+\newcommand\moveto[2]{\array@moveto{#1}{#2}}
+\newcommand\movecolumn[1][1]{\array@moveto{0}{\numexpr\array@get{current/column}+#1\relax}}
+
+\newcommand\moverow[1][]{%
+  \array@moveto{\numexpr\array@get{current/row}+1\relax}{0}%
+  \ifstrempty{#1}{}{%
+    \array@preparerow{#1}%
+  }%
+}
+
+\tikzset{
+  set front east/.code={\array@setfront{east}{west}{south}{north}},
+  set front north/.code={\array@setfront{north}{south}{east}{west}},
+  set front west/.code={\array@setfront{west}{east}{north}{south}},
+  set front south/.code={\array@setfront{south}{north}{west}{east}},
+  open north/.code={\array@open@northtrue},
+  open south/.code={\array@open@southtrue},
+  open east/.code={\array@open@easttrue},
+  open west/.code={\array@open@westtrue},
+  open/.style={open north, open south, open east, open west},
+  open front/.style={open \array@front},
+  open back/.style={open \array@back},
+  open right/.style={open \array@right},
+  open left/.style={open \array@left},
+  open sides/.style={open left,open right},
+  open both/.style={open front,open back}
+}
+
+% TikZ interface. Highlighting styles are supplied by statemachines.sty
+% or by the calling document.
+\tikzset{
+  2Darray/.style={execute at begin scope={\array@init{#1}}},
+  2Darray/.default={cell},
+  fit box/.code={\array@fitbox{#1}},
+  select cell/.code={\array@selectcell},
+  row default/.code={\array@applystyle{y/\array@r}},
+  column default/.code={\array@applystyle{x/\array@c}},
+  % Fit after all remaining node options (especially inner sep).
+  fit current cell/.code={\apptocmd\tikz@node@begin@hook{\array@fitcurrent}{}{}},
+  remember cell/.style={execute at end node={\array@remembercell}},
+  move east/.code={\moveeast[#1]},
+  move east/.default=1,
+  move west/.code={\movewest[#1]},
+  move west/.default=1,
+  move south/.code={\movesouth[#1]},
+  move south/.default=1,
+  move north/.code={\movenorth[#1]},
+  move north/.default=1,
+  move front/.code={\movefront[#1]},
+  move front/.default=1,
+  move back/.code={\moveback[#1]},
+  move back/.default=1,
+  move right/.code={\moverightward[#1]},
+  move right/.default=1,
+  move left/.code={\moveleftward[#1]},
+  move left/.default=1,
+  move column/.code={\movecolumn[#1]},
+  move column/.default=1,
+  move row/.code={\moverow[#1]},
+  move row/.default={},
+  move to/.code 2 args={\moveto{#1}{#2}},
+  move by/.code 2 args={\moveby{#1}{#2}},
+  current cell/.style={select cell,arraycell,row default,column default,fit current cell,remember cell},
+  all cells/.style={},
+  arraycell/.style={draw, shape=array rectangle,inner sep=2pt,outer sep=0pt,align=center,all cells},
+  all headers/.style={},
+  header north/.style={open south,all headers,highlighted},
+  header south/.style={open north,all headers,highlighted},
+  header west/.style={open east,all headers,highlighted},
+  header east/.style={open west,all headers,highlighted},
+  header front/.style={header \array@front},
+  header back/.style={header \array@back},
+  header right/.style={header \array@right},
+  header left/.style={header \array@left}
+}
+
+% Convenience wrappers.
+\newcommand\arraycell[2][]{\cell[#1] {#2};}
+\newcommand\arrayrow[2][]{%
+  \array@preparerow{#1}%
+  \foreach \v in {#2}{%
+    \cell{\v};%
+  }%
+  \array@setnext{\numexpr\value{arrays@lines@counter}+1\relax}{0}%
+}
+\newcommand\nextcell{\array@nextcell}
+\newcommand\currentcell{\array@name-\array@get{current/row}-\array@get{current/column}}
+\newcommand\ensurecurrentcell{%
+  \begingroup
+    \edef\array@r{\array@get{current/row}}%
+    \edef\array@c{\array@get{current/column}}%
+    \array@ensurecell{\array@r}{\array@c}%
+  \endgroup
+}
+\newcommand\lastcell{\array@get{lastcell}}
+
+\newcommand\cell[1][]{\node[highlighted,current cell,#1,move front]}
 
 \endinput
-

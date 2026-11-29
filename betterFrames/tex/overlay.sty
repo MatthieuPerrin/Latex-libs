@@ -70,30 +70,61 @@
 }
 
 \tikzset{
-  fill highlighted/.style={},
-  text highlighted/.style={},
-  draw highlighted/.style={},
-  alert/.append style={alertColor,
-    draw highlighted/.append style={draw=alert},
-    text highlighted/.append style={text=alert},
-    fill highlighted/.append style={fill=alert!30},
+  semantic color/.code={%
+    \tikz@addoption{%
+      \pgfsetstrokecolor{#1}%
+      \pgfsetfillcolor{#1}%
+    }%
+    \def\tikz@textcolor{#1}%
   },
-  example/.append style={exampleColor,
-    draw highlighted/.append style={draw=example},
-    text highlighted/.append style={text=example},
-    fill highlighted/.append style={fill=example!30},
+  highlight fill/.style={},
+  highlight draw/.style={},
+  highlight text/.style={},
+  apply highlight fill/.style={},
+  apply highlight draw/.style={},
+  apply highlight text/.style={},
+  fill highlighted/.style={
+    apply highlight fill/.style={highlight fill},
+    apply highlight fill
   },
-  structure/.append style={structureColor,
-    draw highlighted/.append style={draw=structure},
-    text highlighted/.append style={text=structure},
-    fill highlighted/.append style={fill=structure!30},
+  draw highlighted/.style={
+    apply highlight draw/.style={highlight draw},
+    apply highlight draw
   },
-  fade/.append style={fadeColor,
-    draw highlighted/.append style={draw=black!30},
-    text highlighted/.append style={text=black!30},
-    fill highlighted/.append style={fill=black!10},
+  text highlighted/.style={
+    apply highlight text/.style={highlight text},
+    apply highlight text
   },
-  background/.style={on background layer,},
+  highlighted/.style={
+    draw highlighted,
+    text highlighted,
+    fill highlighted
+  },
+  highlight colors/.style 2 args={
+    highlight draw/.style={draw=#1},
+    highlight text/.style={text=#1},
+    highlight fill/.style={fill=#2},
+    apply highlight draw,
+    apply highlight text,
+    apply highlight fill
+  },
+  alert/.append style={
+    semantic color=alertColor,
+    highlight colors={alert}{alert!30}
+  },
+  structure/.append style={
+    semantic color=structureColor,
+    highlight colors={structure}{structure!30}
+  },
+  example/.append style={
+    semantic color=exampleColor,
+    highlight colors={example}{example!30}
+  },
+  fade/.append style={
+    semantic color=fadeColor,
+    highlight colors={black!30}{black!10}
+  },
+  background/.style={on background layer}
 }
 
 \overlay@completestyle{structure}{}
@@ -200,6 +231,16 @@
 \newcommand<>\myfootnote[2][frame]{\beamer@origfootnote#3[#1]{#2}}
 \let\footnote\myfootnote
 \AtBeginEnvironment{frame}{\setcounter{footnote}{0}}
+
+
+
+
+\newcommand\doafterpause[3][1]{%
+  \addtocounter{beamerpauses}{#1}%
+  \only<\value{beamerpauses}-> {#2}%
+  \only<\value{beamerpauses}>  {#3}%
+}
+
 
 
 \endinput

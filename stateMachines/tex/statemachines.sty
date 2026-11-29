@@ -2,28 +2,20 @@
 % Author: Matthieu Perrin
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{statemachines}[2025/06/08 Package for automata, pushdown automata and turing machines]
+\ProvidesPackage{statemachines}[2026/11/29 Package for automata, pushdown automata and turing machines]
 
 \RequirePackage{xcolor}
 \RequirePackage{keyval}
 \RequirePackage{etoolbox}
 \RequirePackage{xparse}
-\RequirePackage{grid}
 \RequirePackage{2Darray}
 
 \RequirePackage{tikz}
 \usetikzlibrary{automata}
-%\usetikzlibrary{overlay-beamer-styles}
-\usetikzlibrary{positioning}
-
-
-
-
+\usetikzlibrary{overlay-beamer-styles}
+\usetikzlibrary{positioning,backgrounds,shapes.symbols,decorations.pathmorphing}
 
 \tikzset{
-  fill highlighted/.style={},
-  text highlighted/.style={},
-  draw highlighted/.style={},
   smBox/.style={
     rectangle,
     rounded corners,
@@ -68,72 +60,87 @@
     grid size=20mm,
   },
   word/.style={
-    grid east,
+    2Darray,
+    set front east,
+    inner sep=0pt, outer sep=0pt,
+    all cells/.append style={highlighted},
   },
   tape/.style={
-    grid east,
-    execute at begin scope={\cell[open before]{\dots}},
-    execute at end scope={\cell[open after]{\dots}},
+    word,
+    execute at begin scope={\cell[open back]{\dots};},
+    execute at end scope={\cell[open front]{\dots};},
   },
   stack/.style={
-    grid north,
-    execute at end scope={\cell[open after]{}},
+    word,
+    set front north,
+    execute at end scope={\cell[open front]{};},
   },
   queue/.style={
-    grid east,
-    execute at begin scope={\cell[open before]{$\rightarrow$}},
-    execute at end scope={\cell[open after]{$\rightarrow$}},
+    word,
+    execute at begin scope={\cell[open back]{$\rightarrow$};},
+    execute at end scope={\cell[open front]{$\rightarrow$};},
   },
-  direction/.code={\def\smDirection{#1}\@nameuse{sm@config@direction@#1}},
+  direction/.code={\def\smDirection{#1}\tikzset{set front #1}},
   size/.style={x=#1,y=#1},
   headsize/.code={},
-  %
-  grid north/.append style={
-    execute at begin scope={
-      \let\sm@head\smheadeast%
-      \let\sm@headfrom\sm@head@from@east%
-    },
-    open before/.style={open south,},
-    open after/.style={open north,},
-    open sides/.style={open east, open west,},
-  },
-  grid south/.append style={
-    execute at begin scope={
-      \let\sm@head\smheadwest%
-      \let\sm@headfrom\sm@head@from@west%
-    },
-    open before/.style={open north,},%
-    open after/.style={open south,},%
-    open sides/.style={open east, open west,},%
-  },
-  grid east/.append style={
-    execute at begin scope={
-      \let\sm@head\smheadsouth%
-      \let\sm@headfrom\sm@head@from@south%
-    },
-    open before/.style={open west,},%
-    open after/.style={open east,},%
-    open sides/.style={open north, open south,},%
-  },
-  grid west/.append style={
-    execute at begin scope={
-      \let\sm@head\smheadnorth%
-      \let\sm@headfrom\sm@head@from@north%
-    },
-    open before/.style={open east,},%
-    open after/.style={open west,},%
-    open sides/.style={open north, open south,},%
-  },
+  % Coordinate scale and legacy names (no legacy grid engine).
+  grid size/.style={node distance=#1,x=#1,y=#1},
+  width/.style={x=#1},
+  height/.style={y=#1},
+  gridCloud/.style={anchor=mid,cloud,cloud puffs=11,cloud puff arc=120,aspect=2,inner ysep=1em},
+  grid north/.style={set front north},
+  grid south/.style={set front south},
+  grid east/.style={set front east},
+  grid west/.style={set front west},
+  open before/.style={open back},
+  open after/.style={open front},
 }
- 
-\newcommand\smsave[1]{\pgfnodealias{#1}{grid@cell@current}}
 
-\newcommand\sm@draw@north[1]{\node[anchor=south, outer sep=0, inner sep=0] (sm@head) at (grid@cell@current.north) {#1};}
-\newcommand\sm@draw@south[1]{\node[anchor=north, outer sep=0, inner sep=0] (sm@head) at (grid@cell@current.south) {#1};}
-\newcommand\sm@draw@east [1]{\node[anchor=west,  outer sep=0, inner sep=0] (sm@head) at (grid@cell@current.east)  {#1};}
-\newcommand\sm@draw@west [1]{\node[anchor=east,  outer sep=0, inner sep=0] (sm@head) at (grid@cell@current.west)  {#1};}
-\newcommand\sm@go@to[1]{\pgfnodealias{grid@cell@current}{#1}}
- 
+\newcommand\sm@innerdouble[1]{%
+  \begin{pgfscope}%
+    % Draw the inner border.
+    \pgfsys@setlinewidth{\the\dimexpr
+      3\pgflinewidth+\sm@innerdistance+\sm@innerdistance\relax}%
+    \pgfsetpath\tikz@temppath%
+    \pgfsyssoftpath@invokecurrentpath%
+    \pgfsys@stroke%
+    % Draw the gap between the two borders.
+    \pgfsys@setlinewidth{\the\dimexpr
+      \pgflinewidth+\sm@innerdistance+\sm@innerdistance\relax}%
+%    \pgfsetstrokecolor{#1}%
+    \@ifundefinedcolor{#1}{%
+      \pgfsetstrokecolor{white}%
+    }{%
+      \pgfsetstrokecolor{#1}%
+    }%
+    \pgfsetpath\tikz@temppath%
+    \pgfsyssoftpath@invokecurrentpath%
+    \pgfsys@stroke%
+  \end{pgfscope}%
+}
+
+\tikzset{
+  inner double distance/.store in=\sm@innerdistance,
+  inner double distance=.6pt,
+  inner double/.style={path picture={\sm@innerdouble{#1}}},
+  inner double/.default=pgffillcolor
+}
+
+
+\tikzset{
+  accepting/.style={inner double}
+}
+
+
+% Heads and saved positions refer to the current cell, not the next one.
+\newcommand\smsave[1]{\ensurecurrentcell\pgfnodealias{#1}{\currentcell}}
+\newcommand\sm@head{\csname smhead\array@right\endcsname}
+\newcommand\sm@headfrom{\csname sm@head@from@\array@right\endcsname}
+\newcommand\sm@draw@north[1]{\ensurecurrentcell\node[anchor=south, outer sep=0, inner sep=0] (sm@head) at (\currentcell.north) {#1};}
+\newcommand\sm@draw@south[1]{\ensurecurrentcell\node[anchor=north, outer sep=0, inner sep=0] (sm@head) at (\currentcell.south) {#1};}
+\newcommand\sm@draw@east [1]{\ensurecurrentcell\node[anchor=west,  outer sep=0, inner sep=0] (sm@head) at (\currentcell.east)  {#1};}
+\newcommand\sm@draw@west [1]{\ensurecurrentcell\node[anchor=east,  outer sep=0, inner sep=0] (sm@head) at (\currentcell.west)  {#1};}
+
 \newcommand\smheadnorth[1][]{\sm@draw@north{\sm@head@figure[rotate=180,#1]{3mm}}}
 \newcommand\smheadsouth[1][]{\sm@draw@south{\sm@head@figure[rotate=  0,#1]{3mm}}}
 \newcommand\smheadeast [1][]{\sm@draw@east {\sm@head@figure[rotate= 90,#1]{3mm}}}
@@ -145,24 +152,28 @@
   \end{tikzpicture}%
 }
  
-\newcommand\sm@head@from@north[2][]{
-  \node[anchor=south,  outer sep=0, inner sep=0] (sm@head)       at (grid@cell@current.north)  {\sm@head@figure[rotate=180,#1]{3mm}};
-  \node[anchor=south,  outer sep=0, inner sep=0] (sm@head@other) at ($(grid@cell@current.north) +(-#2,0)$)  {\sm@head@figure[rotate=180,opacity=.4,#1]{3mm}};
+\newcommand\sm@head@from@north[2][]{%
+  \ensurecurrentcell
+  \node[anchor=south,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.north)  {\sm@head@figure[rotate=180,#1]{3mm}};
+  \node[anchor=south,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.north) +(-#2,0)$)  {\sm@head@figure[rotate=180,opacity=.4,#1]{3mm}};
   \path[->,#1] (sm@head@other) edge (sm@head);
 }
-\newcommand\sm@head@from@south[2][]{
-  \node[anchor=north,  outer sep=0, inner sep=0] (sm@head)       at (grid@cell@current.south)  {\sm@head@figure[#1]{3mm}};
-  \node[anchor=north,  outer sep=0, inner sep=0] (sm@head@other) at ($(grid@cell@current.south) +(#2,0)$)  {\sm@head@figure[opacity=.4,#1]{3mm}};
+\newcommand\sm@head@from@south[2][]{%
+  \ensurecurrentcell
+  \node[anchor=north,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.south)  {\sm@head@figure[#1]{3mm}};
+  \node[anchor=north,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.south) +(#2,0)$)  {\sm@head@figure[opacity=.4,#1]{3mm}};
   \path[->,#1] (sm@head@other) edge (sm@head);
 }
-\newcommand\sm@head@from@east[2][]{
-  \node[anchor=west,  outer sep=0, inner sep=0] (sm@head)       at (grid@cell@current.east)  {\sm@head@figure[rotate= 90,#1]{3mm}};
-  \node[anchor=west,  outer sep=0, inner sep=0] (sm@head@other) at ($(grid@cell@current.east) +(0,#2)$)  {\sm@head@figure[rotate= 90,opacity=.4,#1]{3mm}};
+\newcommand\sm@head@from@east[2][]{%
+  \ensurecurrentcell
+  \node[anchor=west,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.east)  {\sm@head@figure[rotate= 90,#1]{3mm}};
+  \node[anchor=west,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.east) +(0,#2)$)  {\sm@head@figure[rotate= 90,opacity=.4,#1]{3mm}};
   \path[->,#1] (sm@head@other) edge (sm@head);
 }
-\newcommand\sm@head@from@west[2][]{
-  \node[anchor=east,  outer sep=0, inner sep=0] (sm@head)       at (grid@cell@current.west)  {\sm@head@figure[rotate= -90,#1]{3mm}};
-  \node[anchor=east,  outer sep=0, inner sep=0] (sm@head@other) at ($(grid@cell@current.west) +(0,-#2)$)  {\sm@head@figure[rotate= -90,opacity=.4,#1]{3mm}};
+\newcommand\sm@head@from@west[2][]{%
+  \ensurecurrentcell
+  \node[anchor=east,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.west)  {\sm@head@figure[rotate= -90,#1]{3mm}};
+  \node[anchor=east,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.west) +(0,-#2)$)  {\sm@head@figure[rotate= -90,opacity=.4,#1]{3mm}};
   \path[->,#1] (sm@head@other) edge (sm@head);
 }
  
@@ -229,5 +240,251 @@
   \newcommand\state[1][]{\node[state before, #1, state after]}
 }
 
+\newcommand\oldcell[2][]{\cell[#1] {#2};}
 
 \endinput
+
+
+%% SPDX-License-Identifier: CC-BY-SA-4.0
+%% Author: Matthieu Perrin
+% 
+%\NeedsTeXFormat{LaTeX2e}
+%\ProvidesPackage{statemachines}[2025/06/08 Package for automata, pushdown automata and turing machines]
+% 
+%\RequirePackage{xcolor}
+%\RequirePackage{keyval}
+%\RequirePackage{etoolbox}
+%\RequirePackage{xparse}
+%\RequirePackage{grid}
+%\RequirePackage{2Darray}
+% 
+%\RequirePackage{tikz}
+%\usetikzlibrary{automata}
+%%\usetikzlibrary{overlay-beamer-styles}
+%\usetikzlibrary{positioning}
+% 
+%\tikzset{
+%  smBox/.style={
+%    rectangle,
+%    rounded corners,
+%    fill=structure!20,
+%    draw,
+%    align=center
+%  },
+%  state before/.style={
+%    rounded corners=3mm,
+%    circle,
+%    minimum height=6mm,
+%    minimum width=6mm,
+%    anchor=center,
+%    align=center,
+%    draw,
+%  },
+%  state after/.style={
+%    draw highlighted,
+%    text highlighted,
+%    fill highlighted,
+%  },
+%  all state machines/.style={
+%    shorten >=1pt, on grid, auto,
+%    initial text=,
+%    every initial by arrow/.append style={-latex},
+%    initial distance=3mm,
+%    every edge/.append style={-latex,draw highlighted, text highlighted,},
+%    loop/.append style={looseness=5},
+%    font={\footnotesize},
+%  },
+%  automaton/.style={
+%    all state machines,
+%    grid size=12mm,
+%  },
+%  pushdown/.style={
+%    all state machines,
+%    grid size=20mm,
+%    initial text=$\blank$
+%  },
+%  turingMachine/.style={
+%    all state machines,
+%    grid size=20mm,
+%  },
+%  word/.style={
+%    grid,
+%    2Darray,
+%    all cells/.append style={highlighted},
+%  },
+%  tape/.style={
+%    word,
+%    execute at begin scope={\oldcell[open back]{\dots}},
+%    execute at end scope={\oldcell[open front]{\dots}},
+%  },
+%  stack/.style={
+%    word,
+%    set front north,
+%    execute at end scope={\oldcell[open front]{}},
+%  },
+%  queue/.style={
+%    word,
+%    execute at begin scope={\oldcell[open back]{$\rightarrow$}},
+%    execute at end scope={\oldcell[open front]{$\rightarrow$}},
+%  },
+%  direction/.code={\def\smDirection{#1}\tikzset{set front #1}},
+%  size/.style={x=#1,y=#1},
+%  headsize/.code={},
+%  % Legacy orientation keys: keep the old grid alive during migration.
+%  grid north/.append style={set front north},
+%  grid south/.append style={set front south},
+%  grid east/.append style={set front east},
+%  grid west/.append style={set front west},
+%  open before/.style={open back},
+%  open after/.style={open front},
+%}
+% 
+%\newcommand\sm@innerdouble[1]{%
+%  \begin{pgfscope}%
+%    % Draw the inner border.
+%    \pgfsys@setlinewidth{\the\dimexpr
+%      3\pgflinewidth+\sm@innerdistance+\sm@innerdistance\relax}%
+%    \pgfsetpath\tikz@temppath%
+%    \pgfsyssoftpath@invokecurrentpath%
+%    \pgfsys@stroke%
+%    % Draw the gap between the two borders.
+%    \pgfsys@setlinewidth{\the\dimexpr
+%      \pgflinewidth+\sm@innerdistance+\sm@innerdistance\relax}%
+%%    \pgfsetstrokecolor{#1}%
+%    \@ifundefinedcolor{#1}{%
+%      \pgfsetstrokecolor{white}%
+%    }{%
+%      \pgfsetstrokecolor{#1}%
+%    }%
+%    \pgfsetpath\tikz@temppath%
+%    \pgfsyssoftpath@invokecurrentpath%
+%    \pgfsys@stroke%
+%  \end{pgfscope}%
+%}
+% 
+%\tikzset{
+%  inner double distance/.store in=\sm@innerdistance,
+%  inner double distance=.6pt,
+%  inner double/.style={path picture={\sm@innerdouble{#1}}},
+%  inner double/.default=pgffillcolor
+%}
+% 
+% 
+%\tikzset{
+%  accepting/.style={inner double}
+%}
+% 
+% 
+%% Heads and saved positions refer to the current cell, not the next one.
+%\newcommand\smsave[1]{\ensurecurrentcell\pgfnodealias{#1}{\currentcell}}
+%\newcommand\sm@head{\csname smhead\array@right\endcsname}
+%\newcommand\sm@headfrom{\csname sm@head@from@\array@right\endcsname}
+%\newcommand\sm@draw@north[1]{\ensurecurrentcell\node[anchor=south, outer sep=0, inner sep=0] (sm@head) at (\currentcell.north) {#1};}
+%\newcommand\sm@draw@south[1]{\ensurecurrentcell\node[anchor=north, outer sep=0, inner sep=0] (sm@head) at (\currentcell.south) {#1};}
+%\newcommand\sm@draw@east [1]{\ensurecurrentcell\node[anchor=west,  outer sep=0, inner sep=0] (sm@head) at (\currentcell.east)  {#1};}
+%\newcommand\sm@draw@west [1]{\ensurecurrentcell\node[anchor=east,  outer sep=0, inner sep=0] (sm@head) at (\currentcell.west)  {#1};}
+%% Retained legacy helper; not used by the new head commands.
+%\newcommand\sm@go@to[1]{\pgfnodealias{\lastcell}{#1}}
+% 
+%\newcommand\smheadnorth[1][]{\sm@draw@north{\sm@head@figure[rotate=180,#1]{3mm}}}
+%\newcommand\smheadsouth[1][]{\sm@draw@south{\sm@head@figure[rotate=  0,#1]{3mm}}}
+%\newcommand\smheadeast [1][]{\sm@draw@east {\sm@head@figure[rotate= 90,#1]{3mm}}}
+%\newcommand\smheadwest [1][]{\sm@draw@west {\sm@head@figure[rotate=-90,#1]{3mm}}}
+% 
+%\newcommand\sm@head@figure[2][]{%
+%  \begin{tikzpicture}%
+%    \fill[rounded corners=.3*#2,#1] (0, 0) -- (-.6 * #2, -#2) -- (.6 * #2, -#2) -- (0, 0);%
+%  \end{tikzpicture}%
+%}
+% 
+%\newcommand\sm@head@from@north[2][]{%
+%  \ensurecurrentcell
+%  \node[anchor=south,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.north)  {\sm@head@figure[rotate=180,#1]{3mm}};
+%  \node[anchor=south,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.north) +(-#2,0)$)  {\sm@head@figure[rotate=180,opacity=.4,#1]{3mm}};
+%  \path[->,#1] (sm@head@other) edge (sm@head);
+%}
+%\newcommand\sm@head@from@south[2][]{%
+%  \ensurecurrentcell
+%  \node[anchor=north,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.south)  {\sm@head@figure[#1]{3mm}};
+%  \node[anchor=north,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.south) +(#2,0)$)  {\sm@head@figure[opacity=.4,#1]{3mm}};
+%  \path[->,#1] (sm@head@other) edge (sm@head);
+%}
+%\newcommand\sm@head@from@east[2][]{%
+%  \ensurecurrentcell
+%  \node[anchor=west,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.east)  {\sm@head@figure[rotate= 90,#1]{3mm}};
+%  \node[anchor=west,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.east) +(0,#2)$)  {\sm@head@figure[rotate= 90,opacity=.4,#1]{3mm}};
+%  \path[->,#1] (sm@head@other) edge (sm@head);
+%}
+%\newcommand\sm@head@from@west[2][]{%
+%  \ensurecurrentcell
+%  \node[anchor=east,  outer sep=0, inner sep=0] (sm@head)       at (\currentcell.west)  {\sm@head@figure[rotate= -90,#1]{3mm}};
+%  \node[anchor=east,  outer sep=0, inner sep=0] (sm@head@other) at ($(\currentcell.west) +(0,-#2)$)  {\sm@head@figure[rotate= -90,opacity=.4,#1]{3mm}};
+%  \path[->,#1] (sm@head@other) edge (sm@head);
+%}
+% 
+% 
+% 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%      Transitions        %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% 
+%\newcommand\sm@transition@internal[6][]{\ensuremath{\ifblank{#1}{}{#1\!:\!} & \mathord{#2} & \mathord{#3} &\mathord{#4} &\mathord{#5} & \mathord{#6} \\}}
+%\newcommand\sm@transition@aligned[6][]{\ensuremath{\sm@transition@align{\sm@transition@internal[#1]{#2}{#3}{#4}{#5}{#6}}}}
+%\newcommand\sm@transition@external\sm@transition@aligned
+%\newcommand\sm@transition@align[1]{\begin{array}{@{}r@{\,}c@{}c@{}c@{}c@{}c@{}}#1\end{array}}
+%\newcommand\smAlign[1]{%
+%  \begingroup%
+%  \let\sm@transition@external\sm@transition@internal%
+%  \ensuremath{\sm@transition@align{#1}}%
+%  \endgroup%
+%}
+%\newcommand\smGroup[1]{\ensuremath{\left\{\smAlign{#1}\right.}}
+% 
+%\newcommand\smPAtrans [4][]{\sm@transition@external[#1]{#2}{,\,}{#3}{/}{#4}}
+%\newcommand\smTMtrans [4][]{\sm@transition@external[#1]{#2}{/}{#3}{,\,}{#4}}
+%\newcommand\smTMtransS[3][]{\smTMtrans[#1]{#2}{#3}{\diamond}}
+%\newcommand\smTMtransL[3][]{\smTMtrans[#1]{#2}{#3}{\triangleleft}}
+%\newcommand\smTMtransR[3][]{\smTMtrans[#1]{#2}{#3}{\triangleright}}
+%\newcommand\smTMtransP[3][]{\smTMtrans[#1]{#2}{#3}{+}}
+%\newcommand\smTMtransM[2][]{\sm@transition@external[#1]{#2}{/}{-}{}{}}
+% 
+%\providecommand{\blank}{\ensuremath{\Box}}
+% 
+%%%%%%%%%%%%%%%%%
+% 
+% 
+%\tikzset{leadsto/.style={decorate, decoration={snake, amplitude=.5mm, segment length=2mm, post=lineto, post length=1mm},->,},}
+% 
+%\newcommand\cloudPath[3][fade]{
+%  \begin{pgfonlayer}{background}
+%    \path  (#2) edge[draw=none] node[#1, fill, fill highlighted, opacity=.5, anchor=base, cloud, cloud puffs=11, cloud puff arc=120, aspect=2, inner ysep=5pt]{}  (#3);
+%  \end{pgfonlayer}
+%  \path[densely dotted, opacity=.7, #1] (#2) edge[bend left=5mm]  (#3);
+%  \path[densely dotted, opacity=.7, #1] (#2) edge                 (#3);
+%  \path[densely dotted, opacity=.7, #1] (#2) edge[bend right=5mm] (#3);
+%}
+% 
+%\@ifclassloaded{beamer}{
+%  \newcommand<>\smhead[1][]{\uncover#2{\sm@head[#1]}}
+%  \newcommand<>\smheadb[1][]{\uncoverb#2{\sm@head[#1]}}
+%  \newcommand<>\smheadfrom[2][]{\uncover#3{\sm@headfrom[#1]{#2}}}
+%  \newcommand<>\smheadfromb[2][]{\uncoverb#3{\sm@headfrom[#1]{#2}}}
+%  \newcommand<>\state[1][]{\node#2[state before, #1, state after]}
+% 
+%  \overlay@completestyle{initial}
+%  \overlay@completestyle{initial left}
+%  \overlay@completestyle{initial right}
+%  \overlay@completestyle{initial above}
+%  \overlay@completestyle{initial below}
+%  \overlay@completestyle{accepting}
+%}{
+%  \newcommand\smhead[1][]{\sm@head[#1]}
+%  \newcommand\smheadb[1][]{\sm@head[#1]}
+%  \newcommand\smheadfrom[2][]{\sm@headfrom[#1]{#2}}
+%  \newcommand\smheadfromb[2][]{\sm@headfrom[#1]{#2}}
+%  \newcommand\state[1][]{\node[state before, #1, state after]}
+%}
+% 
+%\newcommand\oldcell[2][]{\cell[#1] {#2};}
+% 
+%\endinput
