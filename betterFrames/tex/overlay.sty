@@ -220,15 +220,10 @@
 \let\footnote\myfootnote
 \AtBeginEnvironment{frame}{\setcounter{footnote}{0}}
 
-
-
-
 \newcommand\doafterpause[3][1]{%
   \addtocounter{beamerpauses}{#1}%
   \only<\value{beamerpauses}-> {#2}%
   \only<\value{beamerpauses}>  {#3}%
 }
-
-
 
 \endinput
