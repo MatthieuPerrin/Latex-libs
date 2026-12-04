@@ -8,7 +8,7 @@ import subprocess
 from collections import Counter
 from dataclasses import dataclass, field
 
-VERSION = 9
+VERSION = 11
 COLORS = {'system':'777777', 'library':'00758A', 'source':'202020',
           'page':'237A32', 'warning':'A06000', 'error':'C02020', 'info':'606875'}
 EXT = r'tex|sty|cls|clo|def|cfg|fd|aux|nav|snm|toc|out|vrb|bbl|bib|ldf|lua|map|enc|tfm|vf|pdf|png|jpe?g|eps|pro|dat|ini|ltx'
@@ -32,11 +32,43 @@ def logical_lines(stream, width):
         yield pending
 
 
+# Box diagnostics have a recognisable end, even when TeX resumes
+# printing page and file events on the very same physical line.
+BOX_END = re.compile(
+    r'^(?:Over|Under)full \\[hv]box\b.*?'
+    r'(?:has occurred while \\output is active'
+    r'|(?:detected at|in paragraph at|at) lines?\s+\d+(?:--\d+)?)'
+    r'(?=\s|[()\[\]<>]|$)', re.I
+)
+STRUCTURAL_TAIL = re.compile(
+    rf'^\s*(?:\[\s*\d+(?=\s|\]|\{{|<)|\((?:{PATH})(?=\s|[()\[\]<>]|$)|\))',
+    re.I
+)
+
+
+def split_warning_tail(line):
+    match = BOX_END.match(line)
+    if match and STRUCTURAL_TAIL.match(line[match.end():]):
+        return line[:match.end()], line[match.end():]
+    return line, ''
+
+
+def structural_events(line):
+    for m in TOKEN.finditer(line):
+        if m['file']:
+            yield 'open', m['file'].strip('"')
+        elif m['page']:
+            yield 'page', int(m['page'])
+        elif m['image']:
+            yield 'image', m['image']
+        else:
+            yield m['paren'], None
+
+
 def lex(lines):
     warning = []
     for line in lines:
         if warning:
-            # Keep continuation text, but never consume a new file event.
             if line.strip() and not WARNING.match(line) and not ERROR.match(line) and (
                 re.match(r'^\s*\([\w@.-]+\)\s+', line)
                 or (line.startswith((' ', '\t')) and not TOKEN.search(line)
@@ -47,7 +79,12 @@ def lex(lines):
             yield 'warning', tuple(warning)
             warning = []
         if WARNING.match(line):
-            warning = [line]
+            message, tail = split_warning_tail(line)
+            if tail:
+                yield 'warning', (message,)
+                yield from structural_events(tail)
+            else:
+                warning = [message]
         elif ERROR.match(line):
             yield 'error', line
             for rest in lines:
@@ -58,15 +95,7 @@ def lex(lines):
         elif line.startswith(('This is ', 'Document Class:', 'LaTeX2e ', 'L3 programming layer')):
             yield 'info', line
         elif not re.match(r'^\s*(?:\[\]|\\(?:hbox|vbox|glue)|\.{2,})', line):
-            for m in TOKEN.finditer(line):
-                if m['file']:
-                    yield 'open', m['file'].strip('"')
-                elif m['page']:
-                    yield 'page', int(m['page'])
-                elif m['image']:
-                    yield 'image', m['image']
-                else:
-                    yield m['paren'], None
+            yield from structural_events(line)
     if warning:
         yield 'warning', tuple(warning)
 
@@ -94,6 +123,29 @@ def ranges(pages):
     return ', '.join(str(g[0]) if len(g)==1 else f'{g[0]}–{g[-1]}' for g in groups)
 
 
+# Extract only recognised trailing source locations, never arbitrary numbers.
+LOCATION = re.compile(
+    r'\s+(?:(?:detected\s+at|in\s+paragraph\s+at|on\s+input|at|on)\s+)'
+    r'lines?\s+(\d+)(?:\s*--\s*(\d+))?\.?\s*$', re.I
+)
+
+
+def warning_location(msg):
+    lines = list(msg)
+    for i in range(len(lines) - 1, -1, -1):
+        match = LOCATION.search(lines[i])
+        if match:
+            first, last = match.groups()
+            location = 'L' + first
+            if last and last != first:
+                location += '–' + last
+            lines[i] = lines[i][:match.start()].rstrip()
+            if not lines[i]:
+                del lines[i]
+            return location, lines or ['']
+    return '', lines
+
+
 @dataclass
 class File:
     path: str
@@ -111,7 +163,7 @@ class Formatter:
     def __init__(self):
         self.stack = []
         self.root = None
-        self.verbose = os.environ.get("TEXLOG_VERBOSE", "").lower() in ("1", "true", "yes", "on")
+        self.verbose = os.environ.get("PRETTYTEX_VERBOSE", os.environ.get("TEXLOG_VERBOSE", "")).lower() in ("1", "true", "yes", "on")
         self.files = self.warnings = 0
         self.pdf_path = None
         self.pdf_size = None
@@ -153,13 +205,16 @@ class Formatter:
         counts = Counter(f.warnings)
         width = max(4, max((len(f'×{n}') for n in counts.values()), default=0))
         indent = '  ' * (f.depth + 1)
-        for (origin, msg), count in counts.items():
+        entries = [(origin, *warning_location(msg), count)
+                   for (origin, msg), count in counts.items()]
+        line_width = max(9, max((len(loc) for _, loc, _, _ in entries), default=0))
+        for origin, loc, msg, count in entries:
             number = f'×{count}' if count > 1 else ''
-            prefix = indent + '⚠ ' + number.rjust(width) + '  '
-            if origin:
-                self.emit(prefix + '[' + display_path(origin) + '] ' + msg[0], 'warning')
-            else:
-                self.emit(prefix + msg[0], 'warning')
+            prefix = indent + '⚠ ' + number.rjust(width) + '  ' + loc.rjust(line_width) + '  '
+            colored = (self.paint(indent + '⚠ ' + number.rjust(width), 'warning')
+                       + '  ' + self.paint(loc.rjust(line_width), 'library') + '  ')
+            message = ('[' + display_path(origin) + '] ' if origin else '') + msg[0]
+            print(colored + self.paint(message, 'warning'), flush=True)
             for line in msg[1:]:
                 self.emit(' ' * len(prefix) + line, 'warning')
         f.warnings.clear()
@@ -320,10 +375,10 @@ class Formatter:
 
 def main(argv):
     if argv == ['--version']:
-        print(f'texlog {VERSION}')
+        print(f'prettytex {VERSION}')
         return 0
     if not argv:
-        print('Usage: texlog.py ENGINE [arguments ...]', file=sys.stderr)
+        print('Usage: prettytex.py ENGINE [arguments ...]', file=sys.stderr)
         return 2
     if any(a in ('--version', '-version', '--help', '-help') for a in argv[1:]):
         return subprocess.call(argv)
@@ -331,7 +386,7 @@ def main(argv):
     env.setdefault('max_print_line', '1000')
     fmt = Formatter()
     start = time.monotonic()
-    fmt.emit(f'>>> texlog {VERSION}')
+    fmt.emit(f'>>> prettytex {VERSION}')
     try:
         with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, errors='replace', env=env) as proc:
@@ -340,7 +395,7 @@ def main(argv):
             fmt.finish()
             status = proc.wait()
     except (OSError, ValueError) as exc:
-        print(f'texlog: {exc}', file=sys.stderr)
+        print(f'prettytex: {exc}', file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         return 130
