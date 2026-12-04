@@ -8,7 +8,7 @@ import subprocess
 from collections import Counter
 from dataclasses import dataclass, field
 
-VERSION = 11
+VERSION = 12
 COLORS = {'system':'777777', 'library':'00758A', 'source':'202020',
           'page':'237A32', 'warning':'A06000', 'error':'C02020', 'info':'606875'}
 EXT = r'tex|sty|cls|clo|def|cfg|fd|aux|nav|snm|toc|out|vrb|bbl|bib|ldf|lua|map|enc|tfm|vf|pdf|png|jpe?g|eps|pro|dat|ini|ltx'
@@ -25,9 +25,30 @@ def logical_lines(stream, width):
     for raw in stream:
         line = raw.rstrip('\r\n')
         pending += line
-        if len(line.encode('utf-8')) < width:
+        if len(line.encode('utf-8', errors='replace')) < width:
             yield pending
             pending = ''
+            continue
+
+        # A long run of structural output need not wait for a short
+        # physical line. Emit only a prefix ending at a complete token.
+        # Keep diagnostics and unfinished paths intact across wraps.
+        head, tail = split_warning_tail(pending)
+        if tail:
+            yield head
+            pending = tail
+        if re.match(r'^\s*(?:\(|\)|\[\s*\d+|<)', pending):
+            cut = 0
+            for m in TOKEN.finditer(pending):
+                if m['file'] and m.end() < len(pending):
+                    cut = m.end()
+                elif m['image'] or m['paren'] == ')':
+                    cut = m.end()
+                elif m['page'] and m.end() < len(pending):
+                    cut = m.end() + 1 if pending[m.end()] == ']' else cut
+            if cut:
+                yield pending[:cut]
+                pending = pending[cut:]
     if pending:
         yield pending
 
@@ -157,6 +178,8 @@ class File:
     children: list = field(default_factory=list)
     closed: bool = False
     warned: bool = False
+    streaming: bool = False
+    seen_child: bool = False
 
 
 class Formatter:
@@ -244,7 +267,7 @@ class Formatter:
         f.children.clear()
 
     def attach(self, f, parent):
-        if parent is None or parent is self.root:
+        if parent is None or parent.streaming:
             if parent:
                 self.flush_warnings(parent)
             self.render(f)
@@ -258,10 +281,11 @@ class Formatter:
         if f is None or not f.visible:
             return
         f.closed = complete
-        if f is self.root:
+        if f.streaming:
             self.flush_warnings(f)
             self.heading(f)
-            self.root = None
+            if f is self.root:
+                self.root = None
         else:
             self.attach(f, self.active(visible=True))
 
@@ -281,9 +305,21 @@ class Formatter:
             self.files += int(visible)
             if visible and parent is None:
                 self.root = node
+                node.streaming = True
                 self.heading(node)
-            elif visible and parent is self.root:
-                self.flush_warnings(parent)
+            elif visible:
+                # A driver that begins by including another local source
+                # may be a generated wrapper. Stream that source too.
+                if (parent.streaming and not parent.seen_child
+                        and not parent.pages and not parent.warned
+                        and category(parent.path) == 'source'
+                        and category(node.path) == 'source'
+                        and os.path.basename(parent.path) == os.path.basename(node.path)):
+                    node.streaming = True
+                    self.heading(node)
+                parent.seen_child = True
+                if parent.streaming:
+                    self.flush_warnings(parent)
 
         elif kind == '(':
             self.stack.append(None)
