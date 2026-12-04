@@ -6,6 +6,8 @@
 
 \RequirePackage{beamerbaseoverlay}
 
+\usetikzlibrary{fit,backgrounds,automata,positioning,overlay-beamer-styles,matrix,shapes}
+
 \colorlet{structureColor}{structure}
 \colorlet{alertColor}{alert}
 \colorlet{exampleColor}{example}
@@ -94,6 +96,10 @@
   text highlighted/.style={
     apply highlight text/.style={highlight text},
     apply highlight text
+  },
+  fg highlighted/.style={
+    draw highlighted,
+    text highlighted
   },
   highlighted/.style={
     draw highlighted,
@@ -185,19 +191,6 @@
 \let\Alertb\overlay@Alertb \let\Exampleb\overlay@Exampleb \let\Structureb\overlay@Structureb \let\Fadeb\overlay@Fadeb
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 \newcommand\overlays@text{}
  
 \newcommand<>\overlay@on[1]{\onlyb#2{\renewcommand\overlays@text{#1}}}
@@ -213,7 +206,6 @@
   \endgroup
 }
 
-\usetikzlibrary{fit,backgrounds,automata,positioning,overlay-beamer-styles,matrix,shapes}
 
 \let\beamer@origfootnote\footnote
 \newcommand<>\myfootnote[2][frame]{\beamer@origfootnote#3[#1]{#2}}

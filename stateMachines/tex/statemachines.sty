@@ -32,19 +32,24 @@
     align=center,
     draw,
   },
-  state after/.style={
-    draw highlighted,
-    text highlighted,
-    fill highlighted,
+  every state/.style={},
+  default state/.style={},
+  default state machine transition/.style={
+    -latex,
+  },
+  every state machine transition/.style={},
+  state machine transition/.style={
+    default state machine transition,
+    every state machine transition
   },
   all state machines/.style={
     shorten >=1pt, on grid, auto,
     initial text=,
-    every initial by arrow/.append style={-latex},
     initial distance=3mm,
-    every edge/.append style={-latex,draw highlighted, text highlighted,},
     loop/.append style={looseness=5},
     font={\footnotesize},
+    every initial by arrow/.append style={state machine transition},
+    every edge/.append style={state machine transition},
   },
   automaton/.style={
     all state machines,
@@ -63,7 +68,6 @@
     2Darray,
     set front east,
     inner sep=0pt, outer sep=0pt,
-    all cells/.append style={highlighted},
   },
   tape/.style={
     word,
@@ -208,15 +212,48 @@
 %%%%%%%%%%%%%%%%
  
  
-\tikzset{leadsto/.style={decorate, decoration={snake, amplitude=.5mm, segment length=2mm, post=lineto, post length=1mm},->,},}
+\tikzset{
+  leadsto/.style={
+    decorate,
+    decoration={
+      snake,
+      amplitude=.5mm,
+      segment length=2mm,
+      post=lineto,
+      post length=1mm},
+    ->,
+  },
+  default cloud path cloud/.style={},
+  every cloud path cloud/.style={},
+  cloud path cloud/.style={
+    fill,
+    opacity=.5,
+    anchor=base,
+    cloud,
+    cloud puffs=11,
+    cloud puff arc=120,
+    aspect=2,
+    inner ysep=5pt,
+    default cloud path cloud,
+    every cloud path cloud,
+  },
+  default cloud path path/.style={},
+  every cloud path path/.style={},
+  cloud path path/.style={
+    densely dotted,
+    opacity=.7,
+    default cloud path path,
+    every cloud path path,
+  },
+}
  
-\newcommand\cloudPath[3][fade]{
+\newcommand\cloudPath[3][]{
   \begin{pgfonlayer}{background}
-    \path  (#2) edge[draw=none] node[#1, fill, fill highlighted, opacity=.5, anchor=base, cloud, cloud puffs=11, cloud puff arc=120, aspect=2, inner ysep=5pt]{}  (#3);
+    \path (#2) edge[draw=none] node[cloud path cloud, #1]{}  (#3);
   \end{pgfonlayer}
-  \path[densely dotted, opacity=.7, #1] (#2) edge[bend left=5mm]  (#3);
-  \path[densely dotted, opacity=.7, #1] (#2) edge                 (#3);
-  \path[densely dotted, opacity=.7, #1] (#2) edge[bend right=5mm] (#3);
+  \path[cloud path path, #1] (#2) edge[bend left=5mm]  (#3);
+  \path[cloud path path, #1] (#2) edge                 (#3);
+  \path[cloud path path, #1] (#2) edge[bend right=5mm] (#3);
 }
  
 \@ifclassloaded{beamer}{
@@ -224,7 +261,7 @@
   \newcommand<>\smheadb[1][]{\uncoverb#2{\sm@head[#1]}}
   \newcommand<>\smheadfrom[2][]{\uncover#3{\sm@headfrom[#1]{#2}}}
   \newcommand<>\smheadfromb[2][]{\uncoverb#3{\sm@headfrom[#1]{#2}}}
-  \newcommand<>\state[1][]{\node#2[state before, #1, state after]}
+  \newcommand<>\state[1][]{\node#2[state before, #1, default state, every state]}
 
   \overlay@completestyle{initial}
   \overlay@completestyle{initial left}
@@ -237,7 +274,7 @@
   \newcommand\smheadb[1][]{\sm@head[#1]}
   \newcommand\smheadfrom[2][]{\sm@headfrom[#1]{#2}}
   \newcommand\smheadfromb[2][]{\sm@headfrom[#1]{#2}}
-  \newcommand\state[1][]{\node[state before, #1, state after]}
+  \newcommand\state[1][]{\node[state before, #1, default state, every state]}
 }
 
 \newcommand\oldcell[2][]{\cell[#1] {#2};}

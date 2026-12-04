@@ -15,13 +15,6 @@
   }%
 }
 
-\providetikzstyle{fill highlighted}{}
-\providetikzstyle{draw highlighted}{}
-\providetikzstyle{text highlighted}{}
-\providetikzstyle{highlighted}{fill highlighted,draw highlighted,text highlighted}
-
-
-
 % State and storage
 \newcounter{arrays@id}
 
@@ -451,8 +444,6 @@
   open both/.style={open front,open back}
 }
 
-% TikZ interface. Highlighting styles are supplied by statemachines.sty
-% or by the calling document.
 \tikzset{
   2Darray/.style={execute at begin scope={\array@init{#1}}},
   2Darray/.default={cell},
@@ -460,7 +451,6 @@
   select cell/.code={\array@selectcell},
   row default/.code={\array@applystyle{y/\array@r}},
   column default/.code={\array@applystyle{x/\array@c}},
-  % Fit after all remaining node options (especially inner sep).
   fit current cell/.code={\apptocmd\tikz@node@begin@hook{\array@fitcurrent}{}{}},
   remember cell/.style={execute at end node={\array@remembercell}},
   move east/.code={\moveeast[#1]},
@@ -485,16 +475,33 @@
   move row/.default={},
   move to/.code 2 args={\moveto{#1}{#2}},
   move by/.code 2 args={\moveby{#1}{#2}},
-  current cell/.style={select cell,arraycell,row default,column default,fit current cell,remember cell},
+  current cell/.style={
+    select cell,
+    arraycell,
+    row default,
+    column default,
+    fit current cell,
+    remember cell,
+  },
   every row/.style={},
   every column/.style={},
-  all cells/.style={},
-  arraycell/.style={draw, shape=array rectangle,inner sep=2pt,outer sep=0pt,align=center,all cells},
-  all headers/.style={},
-  header north/.style={open south,all headers,highlighted},
-  header south/.style={open north,all headers,highlighted},
-  header west/.style={open east,all headers,highlighted},
-  header east/.style={open west,all headers,highlighted},
+  default cell/.style={},
+  every cell/.style={},
+  arraycell/.style={
+    draw,
+    shape=array rectangle,
+    inner sep=2pt,
+    outer sep=0pt,
+    align=center,
+    default cell,
+    every cells,
+  },
+  default header/.style={default cell},
+  every header/.style={every cell},
+  header north/.style={open south, default header, every header,},
+  header south/.style={open north, default header, every header,},
+  header west/.style={open east, default header, every header,},
+  header east/.style={open west, default header, every header,},
   header front/.style={header \array@front},
   header back/.style={header \array@back},
   header right/.style={header \array@right},
@@ -512,7 +519,7 @@
 }
 \newcommand\lastcell{\array@get{lastcell}}
 
-\newcommand\cell[1][]{\node[highlighted,current cell,#1,move front]}
+\newcommand\cell[1][]{\node[current cell,#1,move front]}
 
 
 

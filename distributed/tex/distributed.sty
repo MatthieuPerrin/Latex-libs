@@ -33,19 +33,6 @@
   }%
 }
 
-
-\pgfkeysifdefined{/tikz/draw highlighted}{}{%
-  \tikzset{%
-    draw highlighted/.style={},%
-  }%
-}
-\pgfkeysifdefined{/tikz/fill highlighted}{}{%
-  \tikzset{%
-    fill highlighted/.style={},%
-  }%
-}
-
-
 \pgfdeclarepatternformonly{badPattern}{\pgfqpoint{-4pt}{-4pt}}{\pgfqpoint{8pt}{8pt}}{\pgfqpoint{4pt}{4pt}}{
   \pgfsetlinewidth{1.414pt}
   \pgfpathmoveto{\pgfqpoint{0pt}{0pt}}
@@ -128,27 +115,31 @@
   horizontal/.style={
     to path={-- (\tikztotarget |- \tikztostart)\tikztonodes},
   },
- operation/.style={
+  default operation/.style={},
+  every operation/.style={},
+  operation/.style={
     shape=operation rectangle,
     draw,
     fill=white,
-    draw highlighted,
-    fill highlighted,
     rounded corners,
     anchor=center,
     align=center,
     inner sep=2pt,
     outer sep=0pt,
     minimum height=4.5mm,
- },
- event/.style={
+    default operation,
+    every operation,
+  },
+  default event/.style={default operation},
+  every event/.style={every operation},
+  event/.style={
     draw,
     fill=white,
-    draw highlighted,
-    fill highlighted,
     circle,
     inner sep=3pt,
     outer sep=-2pt,
+    default event,
+    every event,
   },
   message/.style={
     {Circle[length=2.4pt,width=2.4pt]}-{Stealth[length=5pt]},
@@ -195,8 +186,6 @@
         \end{pgfonlayer}
         \begin{pgfonlayer}{process@foreground}
           \draw[draw=process@color, densely dotted, opacity=.4] (\tikztostart) -- (\pgfkeysvalueof{/tikz/process@target});
-%          \draw[draw=process@color, opacity=.25] (\tikztostart) -- (\pgfkeysvalueof{/tikz/process@target});
-%          \draw[draw=process@color, very thin, densely dotted] (\tikztostart) -- (\pgfkeysvalueof{/tikz/process@target});
         \end{pgfonlayer}
       }
       (\tikztostart) -- (\pgfkeysvalueof{/tikz/process@target})  ([xshift=4pt]\pgfkeysvalueof{/tikz/process@target}) \tikztonodes
@@ -232,13 +221,13 @@
   bend below/.default=25,
   bend left/.default=25,
   bend right/.default=25,
+  default configuration/.style={},
+  every configuration/.style={},
   configuration/.style={
     draw,
     rectangle,
     rounded corners,
     fill=black!10,
-    draw highlighted,
-    fill highlighted,
     anchor=center,
     align=center,
     inner sep=2pt,
