@@ -46,7 +46,10 @@
     skip/.store in=\array@spacing,
     repeat/.store in=\array@repeat,
     cell/.store in=\array@cellstyle,
-    width=1, skip=0pt, repeat=1, cell={},
+    width=1,
+    skip=0pt,
+    repeat=1,
+    cell={},
     every #1,
     #2
   }%
@@ -303,14 +306,10 @@
 }
 
 \newcommand\array@border{%
-  \ifarray@open@west
-    \array@border@from@north
-  \else\ifarray@open@north
-    \array@border@from@east
-  \else\ifarray@open@east
-    \array@border@from@south
-  \else\ifarray@open@south
-    \array@border@from@west
+  \ifarray@open@west\array@border@from@north
+  \else\ifarray@open@north\array@border@from@east
+  \else\ifarray@open@east\array@border@from@south
+  \else\ifarray@open@south\array@border@from@west
   \else
     \pgfpathmoveto{\array@corner{north west}}%
     \pgfpathlineto{\array@corner{north east}}%
@@ -441,10 +440,7 @@
   open right/.style={open \array@right},
   open left/.style={open \array@left},
   open sides/.style={open left,open right},
-  open both/.style={open front,open back}
-}
-
-\tikzset{
+  open both/.style={open front,open back},
   2Darray/.style={execute at begin scope={\array@init{#1}}},
   2Darray/.default={cell},
   fit box/.code={\array@fitbox{#1}},
@@ -494,14 +490,14 @@
     outer sep=0pt,
     align=center,
     default cell,
-    every cells,
+    every cell,
   },
   default header/.style={default cell},
   every header/.style={every cell},
   header north/.style={open south, default header, every header,},
   header south/.style={open north, default header, every header,},
-  header west/.style={open east, default header, every header,},
-  header east/.style={open west, default header, every header,},
+  header west/.style={open east, align=right, inner sep=4pt, default header, every header,},
+  header east/.style={open west, align=left,  inner sep=4pt, default header, every header,},
   header front/.style={header \array@front},
   header back/.style={header \array@back},
   header right/.style={header \array@right},
