@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+import os
+import re
+import sys
+import time
+import shutil
+import subprocess
+from collections import Counter
+from dataclasses import dataclass, field
+
+VERSION = 9
+COLORS = {'system':'777777', 'library':'00758A', 'source':'202020',
+          'page':'237A32', 'warning':'A06000', 'error':'C02020', 'info':'606875'}
+EXT = r'tex|sty|cls|clo|def|cfg|fd|aux|nav|snm|toc|out|vrb|bbl|bib|ldf|lua|map|enc|tfm|vf|pdf|png|jpe?g|eps|pro|dat|ini|ltx'
+PATH = rf'"[^"\n]+"|[^\s()<>\[\]"{{}}]+\.(?:{EXT})'
+TOKEN = re.compile(rf'\((?P<file>{PATH})(?=[\s()\[\]<>]|$)|\[\s*(?P<page>\d+)(?=\s|\]|\{{|<)|<(?P<image>[^<>]+\.(?:pdf|png|jpe?g|eps))>|(?P<paren>[()])', re.I)
+WARNING = re.compile(r'^(?:(?:LaTeX|Package \S+|Class \S+|pdfTeX|TeX) (?:Font )?Warning\b|(?:Over|Under)full \\[hv]box|Missing character:|pdfTeX warning\b)', re.I)
+ERROR = re.compile(r'^(?:!|(?:LaTeX|Package \S+|Class \S+) Error\b|.+?\.[\w]+:\d+:\s)')
+SUMMARY = ('Output written on ', 'Transcript written on ', 'No pages of output.')
+AUX = {'.aux','.nav','.snm','.toc','.out','.vrb','.map','.enc','.tfm','.vf'}
+
+
+def logical_lines(stream, width):
+    pending = ''
+    for raw in stream:
+        line = raw.rstrip('\r\n')
+        pending += line
+        if len(line.encode('utf-8')) < width:
+            yield pending
+            pending = ''
+    if pending:
+        yield pending
+
+
+def lex(lines):
+    warning = []
+    for line in lines:
+        if warning:
+            # Keep continuation text, but never consume a new file event.
+            if line.strip() and not WARNING.match(line) and not ERROR.match(line) and (
+                re.match(r'^\s*\([\w@.-]+\)\s+', line)
+                or (line.startswith((' ', '\t')) and not TOKEN.search(line)
+                    and not line.lstrip().startswith(('[]', '...')))
+            ):
+                warning.append(line.strip())
+                continue
+            yield 'warning', tuple(warning)
+            warning = []
+        if WARNING.match(line):
+            warning = [line]
+        elif ERROR.match(line):
+            yield 'error', line
+            for rest in lines:
+                yield 'raw', rest
+            return
+        elif line.startswith(SUMMARY):
+            yield 'summary', line
+        elif line.startswith(('This is ', 'Document Class:', 'LaTeX2e ', 'L3 programming layer')):
+            yield 'info', line
+        elif not re.match(r'^\s*(?:\[\]|\\(?:hbox|vbox|glue)|\.{2,})', line):
+            for m in TOKEN.finditer(line):
+                if m['file']:
+                    yield 'open', m['file'].strip('"')
+                elif m['page']:
+                    yield 'page', int(m['page'])
+                elif m['image']:
+                    yield 'image', m['image']
+                else:
+                    yield m['paren'], None
+    if warning:
+        yield 'warning', tuple(warning)
+
+
+def category(path):
+    p = os.path.abspath(path).replace('\\', '/')
+    if re.search(r'/(?:texmf(?:-dist|-local)?|texlive)/', p):
+        return 'system'
+    return 'source' if p.lower().endswith('.tex') else 'library'
+
+
+def display_path(path):
+    if category(path) == 'system':
+        return os.path.basename(path)
+    return os.path.relpath(os.path.abspath(path))
+
+
+def ranges(pages):
+    groups = []
+    for p in pages:
+        if groups and p == groups[-1][-1] + 1:
+            groups[-1].append(p)
+        else:
+            groups.append([p])
+    return ', '.join(str(g[0]) if len(g)==1 else f'{g[0]}–{g[-1]}' for g in groups)
+
+
+@dataclass
+class File:
+    path: str
+    depth: int
+    visible: bool = True
+    image: bool = False
+    pages: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+    children: list = field(default_factory=list)
+    closed: bool = False
+    warned: bool = False
+
+
+class Formatter:
+    def __init__(self):
+        self.stack = []
+        self.root = None
+        self.verbose = os.environ.get("TEXLOG_VERBOSE", "").lower() in ("1", "true", "yes", "on")
+        self.files = self.warnings = 0
+        self.pdf_path = None
+        self.pdf_size = None
+        self.log_path = None
+        self.pages = 0
+        self.color = sys.stdout.isatty() and 'NO_COLOR' not in os.environ
+        self.width = min(110, shutil.get_terminal_size((110, 24)).columns)
+
+    def paint(self, text, kind):
+        r, g, b = bytes.fromhex(COLORS[kind])
+        return f'\033[38;2;{r};{g};{b}m{text}\033[0m' if self.color else text
+
+    def emit(self, text, kind='info'):
+        print(self.paint(text, kind), flush=True)
+
+    def active(self, visible=False):
+        return next((f for f in reversed(self.stack)
+                     if f is not None and (f.visible or not visible)), None)
+
+    def heading(self, f, hidden=0):
+        kind = 'info' if f.image else category(f.path)
+        marker, marker_kind = '▸', kind
+        if f.closed and not f.image and kind == 'source':
+            marker, marker_kind = ('⚠', 'warning') if f.warned else ('✓', 'page')
+        elif f.warned:
+            marker, marker_kind = '⚠', 'warning'
+        indent = '  ' * f.depth
+        name = display_path(f.path)
+        suffix = f' (+{hidden} hidden import{"s" if hidden != 1 else ""})' if hidden else ''
+        label = indent + marker + ' ' + name + suffix
+        rendered = indent + self.paint(marker, marker_kind) + ' ' + self.paint(name, kind) + self.paint(suffix, 'system')
+        if f.pages:
+            pages = '[' + ranges(f.pages) + ']'
+            rendered += ' ' * max(2, self.width - len(label) - len(pages))
+            rendered += self.paint(pages, 'page')
+        print(rendered, flush=True)
+
+    def flush_warnings(self, f):
+        counts = Counter(f.warnings)
+        width = max(4, max((len(f'×{n}') for n in counts.values()), default=0))
+        indent = '  ' * (f.depth + 1)
+        for (origin, msg), count in counts.items():
+            number = f'×{count}' if count > 1 else ''
+            prefix = indent + '⚠ ' + number.rjust(width) + '  '
+            if origin:
+                self.emit(prefix + '[' + display_path(origin) + '] ' + msg[0], 'warning')
+            else:
+                self.emit(prefix + msg[0], 'warning')
+            for line in msg[1:]:
+                self.emit(' ' * len(prefix) + line, 'warning')
+        f.warnings.clear()
+
+    def subtree_size(self, f):
+        return 1 + sum(self.subtree_size(c) for c in f.children)
+
+    def important(self, f):
+        return (category(f.path) != 'system' or f.warned
+                or bool(f.warnings or f.pages) or not f.closed
+                or any(self.important(c) for c in f.children))
+
+    def render(self, f):
+        kept = []
+        hidden = 0
+        for child in f.children:
+            if (not self.verbose and category(f.path) == 'system'
+                    and not self.important(child)):
+                hidden += self.subtree_size(child)
+            else:
+                kept.append(child)
+
+        self.heading(f, hidden)
+        self.flush_warnings(f)
+        for child in kept:
+            self.render(child)
+        f.children.clear()
+
+    def attach(self, f, parent):
+        if parent is None or parent is self.root:
+            if parent:
+                self.flush_warnings(parent)
+            self.render(f)
+        else:
+            parent.children.append(f)
+
+    def close(self, complete=True):
+        if not self.stack:
+            return
+        f = self.stack.pop()
+        if f is None or not f.visible:
+            return
+        f.closed = complete
+        if f is self.root:
+            self.flush_warnings(f)
+            self.heading(f)
+            self.root = None
+        else:
+            self.attach(f, self.active(visible=True))
+
+    def finish(self, complete=False):
+        while self.stack:
+            self.close(complete)
+
+    def event(self, kind, value):
+        f = self.active()
+        parent = self.active(visible=True)
+        depth = parent.depth + 1 if parent else 0
+
+        if kind == 'open':
+            visible = os.path.splitext(value)[1].lower() not in AUX
+            node = File(value, depth, visible)
+            self.stack.append(node)
+            self.files += int(visible)
+            if visible and parent is None:
+                self.root = node
+                self.heading(node)
+            elif visible and parent is self.root:
+                self.flush_warnings(parent)
+
+        elif kind == '(':
+            self.stack.append(None)
+
+        elif kind == ')':
+            self.close()
+
+        elif kind == 'page':
+            source = next((x for x in reversed(self.stack)
+                           if x and x.visible and category(x.path) == 'source'), None)
+            if source:
+                source.pages.append(value)
+
+        elif kind == 'warning':
+            self.warnings += 1
+            if parent:
+                origin = f.path if f is not parent else None
+                parent.warned = True
+                parent.warnings.append((origin, value))
+            else:
+                self.emit('\n'.join(value), 'warning')
+
+        elif kind == 'image':
+            self.attach(File(value, depth, image=True, closed=True), parent)
+
+        elif kind == 'error':
+            self.finish()
+            if f:
+                self.emit('Error in ' + f.path, 'error')
+            self.emit(value, 'error')
+
+        elif kind == 'raw':
+            if value.startswith(SUMMARY):
+                self.summary(value)
+            else:
+                self.emit(value, 'error')
+
+        elif kind == 'summary':
+            self.finish(complete=True)
+            self.summary(value)
+
+        elif kind == 'info':
+            self.emit(value)
+
+
+    def summary(self, line):
+        match = re.fullmatch(
+            r'Output written on (.+) \((\d+) pages?, (\d+) bytes\)\.',
+            line
+        )
+        if match:
+            self.pdf_path = match[1]
+            self.pages = int(match[2])
+            self.pdf_size = int(match[3])
+        elif line.startswith('Transcript written on '):
+            self.log_path = line[len('Transcript written on '):].removesuffix('.')
+        elif line == 'No pages of output.':
+            self.pages = 0
+        else:
+            self.emit(line)
+
+    def report(self, status, elapsed):
+        separator = '─' * self.width
+        self.emit(separator, 'system')
+        self.emit('✗ Compilation failed' if status else '✓ Compilation successful',
+                  'error' if status else 'page')
+        minutes, seconds = divmod(round(elapsed * 100), 6000)
+        duration = f'{minutes} min {seconds / 100:.2f} s' if minutes else f'{seconds / 100:.2f} s'
+        items = [
+            self.paint(f'{self.pages} pages', 'page'),
+            self.paint(f'{self.files} imports', 'source'),
+            self.paint(f'{self.warnings} warnings', 'warning' if self.warnings else 'page'),
+            self.paint(duration, 'source'),
+        ]
+        print(self.paint(' · ', 'system').join(items), flush=True)
+        if self.pdf_path:
+            size = self.pdf_size
+            if size >= 1024**2:
+                size = f'{size / 1024**2:.2f} MiB'
+            elif size >= 1024:
+                size = f'{size / 1024:.2f} KiB'
+            else:
+                size = f'{size} bytes'
+            self.emit(f'PDF : {self.pdf_path} ({size})', 'source')
+        if self.log_path:
+            self.emit(f'Log : {self.log_path}', 'info')
+        self.emit(separator, 'system')
+
+
+def main(argv):
+    if argv == ['--version']:
+        print(f'texlog {VERSION}')
+        return 0
+    if not argv:
+        print('Usage: texlog.py ENGINE [arguments ...]', file=sys.stderr)
+        return 2
+    if any(a in ('--version', '-version', '--help', '-help') for a in argv[1:]):
+        return subprocess.call(argv)
+    env = os.environ.copy()
+    env.setdefault('max_print_line', '1000')
+    fmt = Formatter()
+    start = time.monotonic()
+    fmt.emit(f'>>> texlog {VERSION}')
+    try:
+        with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors='replace', env=env) as proc:
+            for kind, value in lex(iter(logical_lines(proc.stdout, int(env['max_print_line'])))):
+                fmt.event(kind, value)
+            fmt.finish()
+            status = proc.wait()
+    except (OSError, ValueError) as exc:
+        print(f'texlog: {exc}', file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+    fmt.report(status, time.monotonic() - start)
+    return status if status >= 0 else 128-status
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
