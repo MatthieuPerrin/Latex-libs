@@ -8,8 +8,16 @@
 \RequirePackage{tgheros}
 
 \input{t1qhv.fd}
+\begingroup
+\fontencoding{T1}\fontfamily{lmr}
+\fontseries{m}\fontshape{n}\selectfont
+\endgroup
+
+  
 \DeclareFontShape{T1}{qhv}{m}{sl}{<->ssub * qhv/m/it}{}
 \DeclareFontShape{T1}{qhv}{b}{sl}{<->ssub * qhv/b/it}{}
+\DeclareFontShape{T1}{lmr}{b}{sc}{<->ssub*lmr/m/sc}{}
+\DeclareFontShape{T1}{lmr}{b}{scsl}{<->ssub*lmr/m/scsl}{}
 
 \mode<presentation>
  

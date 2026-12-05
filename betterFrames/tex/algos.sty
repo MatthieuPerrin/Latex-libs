@@ -153,4 +153,12 @@
 
 \ifAlgos@french\Algos@setFrench\else\Algos@setEnglish\fi
 
+
+
+\patchcmd{\algocf@Here}
+  {\begin{minipage}{\hsize}}
+  {\begin{minipage}{\linewidth}}
+  {}
+  {\PackageWarning{requirements}{Failed to patch algorithm2e}}
+
 \endinput

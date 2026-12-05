@@ -71,9 +71,10 @@
   },
   tape/.style={
     word,
-    execute at begin scope={\cell[open back]{\dots};},
-    execute at end scope={\cell[open front]{\dots};},
+    execute at begin scope={\cell (sm@fst) [open back]{}; \node[anchor=east] at (sm@fst.west) {#1};},
+    execute at end scope={\cell[open front]{};},
   },
+  tape/.default={},
   stack/.style={
     word,
     set front north,
