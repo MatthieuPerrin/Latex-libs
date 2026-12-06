@@ -227,8 +227,8 @@
 
 \AtBeginDocument{%
   \@ifpackageloaded{hyperref}{%
-    \newcommand*{\theHtdcls@session}{\arabic{tdcls@unit}}%
-    \newcommand*{\theHtdcls@exercice}{\theHtdcls@session.\arabic{tdcls@exercice}}%
+    \def\theHtdcls@session{\arabic{tdcls@unit}}%
+    \def\theHtdcls@exercice{\theHtdcls@session.\arabic{tdcls@exercice}}%
   }{}%
 }
 
