@@ -159,38 +159,41 @@
 
 \NewDocumentCommand\maketitlepage{}{%
   \newgeometry{top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm}%
-  \begin{titlepage}
-    \begin{minipage}{.4\textwidth}
-      \centering
-      \insertlogo
-      \par
+  \begin{titlepage}%
+    \setlength{\parindent}{0pt}%
+    \begin{minipage}{.4\textwidth}%
+      \par%
+      \centering%
+      \insertlogo%
+      \par%
     \end{minipage}%
-    \begin{minipage}{.6\textwidth}
-      \raggedleft\large\bfseries\color{charcoal!70}
-      \insertcodeUE\par
-      \insertdate\par
-      \insertinstitution\par
-    \end{minipage}
-    \vspace{4cm}
-    \begin{center}
-      \rule{\linewidth}{0.8mm}\par
-      \vspace{4mm}
-      {\Huge\scshape\insertintituleUE\par}
-      \vspace{4mm}
-      \rule{\linewidth}{0.8mm}\par
-      \ifx\inserttitle\@empty\else\vspace{3mm}{\LARGE\inserttitle\par}\fi
+    \begin{minipage}{.6\textwidth}%
+      \par%
+      \raggedleft\large\bfseries\color{charcoal!70}%
+      \insertcodeUE\par%
+      \insertdate\par%
+      \insertinstitution\par%
+    \end{minipage}%
+    \vspace{4cm}%
+    \begin{center}%
+      \rule{\linewidth}{0.8mm}\par%
+      \vspace{4mm}%
+      {\Huge\scshape\insertintituleUE\par}%
+      \vspace{4mm}%
+      \rule{\linewidth}{0.8mm}\par%
+      \ifx\inserttitle\@empty\else\vspace{3mm}{\LARGE\inserttitle\par}\fi%
       \ifcorrection{\vspace{4mm}\LARGE\bfseries\color{charcoal}---~\tdcls@correctionname~---\par}%
-    \end{center}
-    \vfill
-    \begin{minipage}[b]{.6\textwidth}
+    \end{center}%
+    \vfill%
+    \begin{minipage}[b]{.6\textwidth}%
       {\large\bfseries\color{charcoal!70}\insertauthor\par}%
     \end{minipage}%
-    \begin{minipage}[b]{.4\textwidth}
+    \begin{minipage}[b]{.4\textwidth}%
       {\raggedleft\large\bfseries\color{charcoal!70}\insertcursus\par}%
-    \end{minipage}
+    \end{minipage}%
     \addtocounter{page}{-1}%
   \end{titlepage}%
-  \restoregeometry
+  \restoregeometry%
 }
 
 \pagestyle{fancy}
