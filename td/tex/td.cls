@@ -45,6 +45,8 @@
 \LoadClass[a4paper]{article}
 \fi
 
+\raggedbottom
+
 % Packages and tools
 
 \RequirePackage[french]{babel}
@@ -186,11 +188,13 @@
     \end{center}%
     \vfill%
     \begin{minipage}[b]{.6\textwidth}%
-      {\large\bfseries\color{charcoal!70}\insertauthor\par}%
+      \raggedright\large\bfseries\color{charcoal!70}%
+      \insertauthor\par%
     \end{minipage}%
     \begin{minipage}[b]{.4\textwidth}%
-      {\raggedleft\large\bfseries\color{charcoal!70}\insertcursus\par}%
-    \end{minipage}%
+      \raggedleft\large\bfseries\color{charcoal!70}%
+      \insertcursus\par%
+    \end{minipage}\par%
     \addtocounter{page}{-1}%
   \end{titlepage}%
   \restoregeometry%
