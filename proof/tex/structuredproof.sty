@@ -1,0 +1,644 @@
+% SPDX-License-Identifier: CC-BY-SA-4.0
+% Author: Matthieu Perrin
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{structuredproof}[2026/12/08 Structured mathematical proofs]
+
+\RequirePackage{amsthm}
+\RequirePackage{algorithm2e}
+\RequirePackage{xparse}
+\RequirePackage{xspace}
+\RequirePackage{zref-savepos}
+\RequirePackage{etoolbox}
+
+
+% ====================================================================
+% Configuration and mathematical environments
+% ====================================================================
+
+% Alignment spacing
+
+\newlength{\proofrelationskip}
+\newlength{\proofoperatorskip}
+\newlength{\proofjustificationskip}
+
+\setlength{\proofrelationskip}{.5em}
+\setlength{\proofoperatorskip}{.3em}
+\setlength{\proofjustificationskip}{1em}
+
+% Theorems and proofs
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Théorème}
+\newtheorem{lemma}[theorem]{Lemme}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollaire}
+\newtheorem{property}[theorem]{Propriété}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Définition}
+\newtheorem{notation}[theorem]{Notation}
+\newtheorem{example}[theorem]{Exemple}
+
+\theoremstyle{remark}
+\newtheorem*{remark}{Remarque}
+
+\renewcommand{\proofname}{Démonstration}
+
+\NewDocumentEnvironment{structuredproof}{o O{}}{%
+  \begingroup
+  \setlength{\algomargin}{0pt}%
+  \begin{algorithm}[H]
+    \SetNlSty{textnormal}{(}{)}%
+    \DontPrintSemicolon
+    #2%
+    \textit{\proofname\IfValueT{#1}{ (#1)}.}~\\%
+}{%
+  \qed%
+  \end{algorithm}%
+  \endgroup%
+}
+
+\NewDocumentEnvironment{structuredargument}{o O{}}{%
+  \begingroup
+  \setlength{\algomargin}{0pt}%
+  \begin{algorithm}[H]
+    \SetNlSty{textnormal}{(}{)}%
+    \DontPrintSemicolon
+    #2%
+}{%
+  \end{algorithm}%
+  \endgroup%
+}
+
+
+
+% ====================================================================
+% Keywords
+% ====================================================================
+
+% Keywords
+%
+% \SetProofKw{\Command}{Keyword}
+%
+% \Command  : capitalized form
+% \Command* : lowercase form
+
+\NewDocumentCommand{\SetProofKw}{mm}{%
+  \NewDocumentCommand{#1}{s}{%
+    \IfBooleanTF{##1}{%
+      \KwSty{\MakeLowercase{#2}}%
+    }{%
+      \KwSty{#2}%
+    }%
+    \xspace
+  }%
+}
+
+% Logical connectives
+
+%\SetProofKw{\Ainsi}{Ainsi}
+\SetProofKw{\Donc}{Donc}
+\SetProofKw{\Or}{Or}
+\SetProofKw{\Par}{Par}
+\SetProofKw{\Comme}{Comme}
+\SetProofKw{\OnA}{On a}
+
+% Quantifiers and instantiation
+
+\SetProofKw{\Soit}{Soit}
+\SetProofKw{\Soient}{Soient}
+\SetProofKw{\Notons}{Notons}
+\SetProofKw{\Posons}{Posons}
+\SetProofKw{\TelQue}{Tel que}
+\SetProofKw{\TelleQue}{Telle que}
+\SetProofKw{\TelsQue}{Tels que}
+\SetProofKw{\TellesQue}{Telles que}
+\SetProofKw{\Que}{Que}
+\SetProofKw{\AppliqueA}{Appliqué à}
+\SetProofKw{\AppliqueeA}{Appliquée à}
+\SetProofKw{\DoncPrenant}{Donc en prenant}
+
+% Contradiction
+
+\SetProofKw{\Trivial}{Trivial}
+\SetProofKw{\Contradiction}{Contradiction}
+\SetProofKw{\ParAbsurde}{Par l'absurde}
+\SetProofKw{\ParContradiction}{Par contradiction}
+
+% Case analysis
+
+\SetProofKw{\EtudeDeCasSur}{Étude de cas sur}
+\SetProofKw{\Distinguons}{Distinguons les cas}
+\SetProofKw{\DansTousLesCas}{Dans tous les cas}
+
+
+% ====================================================================
+% Block declaration mechanisms
+% ====================================================================
+
+% Blocks
+%
+% \SetProofBlock{Name}{Opening keyword}{Separator}
+
+\NewDocumentCommand{\SetProofBlock}{mmm}{%
+  \SetKwIF{KW#1}{KW#1ElseIf}{KW#1Else}%
+    {#2}{#3}{}{}{}%
+}
+
+
+% Call an algorithm2e block with an optional side comment.
+%
+% #1 : algorithm2e command
+% #2 : optional comment
+% #3 : header
+% #4 : body
+
+\NewDocumentCommand{\proof@block}{mmm+m}{%
+  \IfNoValueTF{#2}{%
+    #1{#3}{#4}%
+  }{%
+    #1(#2){#3}{#4}%
+  }%
+}
+
+
+% Conclusions
+
+% A supplied annotation is responsible for terminating its line.
+\newcommand{\proof@finishline}[1]{%
+  \IfValueTF{#1}{#1}{\;}%
+}
+
+\NewDocumentCommand{\proof@conclusion}{m}{%
+  \Donc #1.\;%
+}
+
+
+% --------------------------------------------------------------------
+% Block variants
+% --------------------------------------------------------------------
+%
+% A constructor receives the public command name and the name of the
+% underlying algorithm2e command. Each block has a multiline (uKW)
+% and an inline (lKW) variant.
+
+\newcommand{\proof@declarevariants}[2]{%
+  #2{#1}{uKW#1}%
+  #2{l#1}{lKW#1}%
+}
+
+% Inference rules: {introduction}{conclusion}{proof}.
+
+\newcommand{\proof@declarerule}[2]{%
+  \expandafter\NewDocumentCommand\csname #1\endcsname
+    {d() m m +m}{%
+      \proof@block{\csname #2\endcsname}{##1}{##2}{##4}%
+      \proof@conclusion{##3}%
+    }%
+}
+
+\NewDocumentCommand{\DeclareProofRule}{m}{%
+  \proof@declarevariants{#1}{\proof@declarerule}%
+}
+
+% Auxiliary results: {goal}{proof}.
+
+\newcommand{\proof@declaregoal}[2]{%
+  \expandafter\NewDocumentCommand\csname #1\endcsname
+    {d() m +m}{%
+      \proof@block{\csname #2\endcsname}{##1}{##2}{##3}%
+      \proof@conclusion{##2}%
+    }%
+}
+
+\NewDocumentCommand{\DeclareProofGoal}{m}{%
+  \proof@declarevariants{#1}{\proof@declaregoal}%
+}
+
+% Branches: {header}{proof}, without an automatic conclusion.
+
+\newcommand{\proof@declarebranch}[2]{%
+  \expandafter\NewDocumentCommand\csname #1\endcsname
+    {d() m +m}{%
+      \proof@block{\csname #2\endcsname}{##1}{##2}{##3}%
+    }%
+}
+
+\NewDocumentCommand{\DeclareProofBranch}{m}{%
+  \proof@declarevariants{#1}{\proof@declarebranch}%
+}
+
+
+% ====================================================================
+% Basic inference rules
+% ====================================================================
+
+% Cut
+%
+% \Montrons(comment){goal}{proof}
+
+\SetProofBlock{Montrons}{Montrons}{:}
+\DeclareProofGoal{Montrons}
+
+% Universal quantifier introduction
+
+% \Soitx(comment){introduction}{conclusion}{proof}
+% \Soientx(comment){introduction}{conclusion}{proof}
+% The unscoped forms \Soit and \Soient are keywords (see above).
+
+\SetProofBlock{Soitx}{Soit}{:}
+\DeclareProofRule{Soitx}
+\SetProofBlock{Soientx}{Soient}{:}
+\DeclareProofRule{Soientx}
+
+% Implication introduction
+%
+% \Supposons(comment){hypothesis}{conclusion}{proof}
+
+\SetProofBlock{Supposons}{Supposons}{:}
+\DeclareProofRule{Supposons}
+
+
+% Existential quantifier introduction
+%
+% \Prenons(comment){witness}{conclusion}{proof}
+
+\SetProofBlock{Prenons}{Prenons}{:}
+\DeclareProofRule{Prenons}
+
+
+% Contradiction and reductio ad absurdum
+
+\SetProofBlock{SupposonsParContradiction}{Supposons}{par contradiction :}
+
+\SetProofBlock{SupposonsParAbsurde}{Supposons}{par l'absurde :}
+
+\DeclareProofRule{SupposonsParContradiction}
+\DeclareProofRule{SupposonsParAbsurde}
+
+
+% ====================================================================
+% Case analysis
+% ====================================================================
+
+% Individual cases
+%
+% \Cas(comment){hypothesis}{proof}
+% \lCas(comment){hypothesis}{proof}
+
+\SetProofBlock{Cas}{Cas}{:}
+\DeclareProofBranch{Cas}
+
+
+% Complete case analysis
+
+% \DistinguonsLesCas(annotation){disjunction}{conclusion}
+%   [before conclusion](final annotation){cases}
+% Only individual cases introduce indentation.
+
+\NewDocumentCommand{\DistinguonsLesCas}{d() m m O{} d() +m}{%
+  \Par \EtudeDeCasSur* #2 :%
+  \proof@finishline{#1}%
+  #6%
+  #4%
+  \DansTousLesCas, \OnA* #3.%
+  \proof@finishline{#5}%
+}
+
+
+% ====================================================================
+% Induction
+% ====================================================================
+
+% Base case and inductive step
+%
+% \Initialisation(comment){header}{proof}
+% \Heredite(comment){hypothesis}{proof}
+\SetProofBlock{Initialisation}{Initialisation.}{}
+\SetProofBlock{Heredite}{Hérédité.}{}
+
+\DeclareProofBranch{Initialisation}
+\DeclareProofBranch{Heredite}
+
+% Induction schemes
+
+% \Recurrence(annotation){domain}{predicate}
+%   [before conclusion](final annotation){proof}
+% The opening annotation must not terminate the line.
+% Only the base case and inductive step introduce indentation.
+
+\NewDocumentCommand{\DeclareProofInduction}{mm}{%
+  \expandafter\NewDocumentCommand\csname #1\endcsname
+    {d() m m O{} d() +m}{%
+      \KwSty{Montrons} ##3 \KwSty{par #2 sur} ##2 :%
+      \IfValueT{##1}{##1}%
+      \;%
+      ##6%
+      ##4%
+      \Donc \KwSty{par #2 :} $\forall$ ##2, ##3.%
+      \proof@finishline{##5}%
+    }%
+}
+
+\DeclareProofInduction{InductionStructurelle}{induction structurelle}
+\DeclareProofInduction{Recurrence}{récurrence}
+\DeclareProofInduction{RecurrenceForte}{récurrence forte}
+
+
+% ====================================================================
+% Automatic alignment
+% ====================================================================
+%
+% The auxiliary file stores natural widths and position identifiers.
+% Before the first aligned statement, compute all relation positions,
+% then predict justification positions from those aligned relations.
+% This avoids propagating the two kinds of alignment over separate runs.
+% Coordinates come from zref-savepos; widths are stored in scaled points.
+
+% --------------------------------------------------------------------
+% Groups and positions
+% --------------------------------------------------------------------
+
+\newcounter{proofalignment}
+\newcounter{proofposition}
+
+\newcommand{\proof@align}{proof-\arabic{proofalignment}}
+\newcommand{\proof@lastrelation}{0}
+
+% Allocate a unique position identifier for a relation or justification.
+\newcommand{\proof@newposition}{%
+  \stepcounter{proofposition}%
+  \edef\proof@id{\arabic{proofposition}}%
+}
+
+% --------------------------------------------------------------------
+% Integer dimension storage (scaled points)
+% --------------------------------------------------------------------
+
+% All dimensions are stored as integers in scaled points.
+
+\newcommand{\proof@get}[1]{%
+  \ifcsname proof@data@#1\endcsname
+    \csname proof@data@#1\endcsname
+  \else
+    0%
+  \fi
+}
+
+\newcommand{\proof@set}[2]{%
+  \expandafter\xdef\csname proof@data@#1\endcsname{%
+    \number\numexpr#2\relax
+  }%
+}
+
+\newcommand{\proof@max}[2]{%
+  \ifnum\numexpr#2\relax>\proof@get{#1}\relax
+    \proof@set{#1}{#2}%
+  \fi
+}
+
+\newcommand{\proof@position}[2]{%
+  \numexpr
+    \zposx{#2}-\zposx{#1-origin}%
+  \relax
+}
+
+% --------------------------------------------------------------------
+% Auxiliary file records
+% --------------------------------------------------------------------
+
+\newcommand{\proof@relations}{}
+\newcommand{\proof@justifications}{}
+
+% #1 : alignment group
+% #2 : algorithm identifier
+% #3 : position identifier
+% #4 : natural lhs width
+% #5 : natural relation width
+% #6 : natural rhs width
+% #7 : total operator spacing
+% #8 : minimum introductory spacing
+
+\newcommand{\proof@recordrelation}[8]{%
+  \g@addto@macro\proof@relations{%
+    \proof@readrelation{#1}{#2}{#3}{#4}{#5}{#6}{#7}{#8}%
+  }%
+}
+
+% #1 : alignment group
+% #2 : algorithm identifier
+% #3 : position identifier
+% #4 : preceding relation identifier
+% #5 : minimum spacing
+
+\newcommand{\proof@recordjustification}[5]{%
+  \g@addto@macro\proof@justifications{%
+    \proof@readjustification{#1}{#2}{#3}{#4}{#5}%
+  }%
+}
+
+% --------------------------------------------------------------------
+% Compute relation alignments
+% --------------------------------------------------------------------
+
+\newcommand{\proof@readrelation}[8]{%
+  \proof@set{#3-position}{%
+    \proof@position{#2}{proof-position-#3}%
+  }%
+  \proof@max{#1-start}{\proof@get{#3-position}+#8}%
+  \proof@max{#1-lhs}{#4}%
+  \proof@max{#1-rel}{#5}%
+  \proof@max{#1-rhs}{#6}%
+  \proof@max{#1-spacing}{#7}%
+  \expandafter\gdef\csname proof@group@#3\endcsname{#1}%
+  \expandafter\gdef\csname proof@origin@#3\endcsname{#2}%
+}
+
+% Predicted end of an aligned relation.
+
+\newcommand{\proof@relationend}[1]{%
+  \numexpr%
+    \proof@get{#1-start}%
+    +\proof@get{#1-lhs}%
+    +\proof@get{#1-rel}%
+    +\proof@get{#1-rhs}%
+    +\proof@get{#1-spacing}%
+  \relax%
+}
+
+% --------------------------------------------------------------------
+% Compute justification alignments
+% --------------------------------------------------------------------
+
+\newcount\proof@predicted
+
+\newcommand{\proof@readjustification}[5]{%
+  \proof@predicted=%
+    \proof@position{#2}{proof-position-#3}%
+  \relax%
+  %
+  % If the justification follows a relation on the same line,
+  % compensate for the displacement of that relation.
+  %
+  \ifcsname proof@group@#4\endcsname%
+    \edef\proof@previousorigin{%
+      \csname proof@origin@#4\endcsname%
+    }%
+    \def\proof@currentorigin{#2}%
+    \ifx\proof@previousorigin\proof@currentorigin%
+      \ifnum%
+        \zposy{proof-position-#3}=%
+        \zposy{proof-position-#4-end}\relax%
+        %
+        \edef\proof@previousgroup{%
+          \csname proof@group@#4\endcsname%
+        }%
+        \advance\proof@predicted by%
+          \proof@relationend{\proof@previousgroup}%
+        \relax%
+        \advance\proof@predicted by%
+          -\proof@position{#2}{proof-position-#4-end}%
+        \relax%
+      \fi%
+    \fi%
+  \fi%
+  %
+  \proof@set{#3-position}{\proof@predicted}%
+  \proof@max{#1-justification}{\proof@predicted+#5}%
+}
+
+% --------------------------------------------------------------------
+% Prepare alignments from previous-pass data
+% --------------------------------------------------------------------
+
+\newcommand{\proof@prepare}{%
+  \proof@relations%
+  \proof@justifications%
+  \global\let\proof@prepare\relax%
+}
+
+% --------------------------------------------------------------------
+% Horizontal spacing and shared-width boxes
+% --------------------------------------------------------------------
+
+\newdimen\proof@padding
+\newdimen\proof@width
+
+% Move to a target position, with a minimum spacing.
+
+\newcommand{\proof@tab}[3]{%
+  \proof@padding=\dimexpr%
+    \proof@get{#1}sp-\proof@get{#2-position}sp%
+  \relax%
+  \ifdim\proof@padding<#3\relax%
+    \proof@padding=#3\relax%
+  \fi%
+  \kern\proof@padding%
+}
+
+% Typeset a box using a shared width.
+
+\newcommand{\proof@alignedbox}[3]{%
+  \proof@width=\proof@get{#1}sp\relax%
+  \ifdim\proof@width<\wd#3%
+    \proof@width=\wd#3%
+  \fi%
+  \makebox[\proof@width][#2]{\usebox{#3}}%
+}
+
+% --------------------------------------------------------------------
+% Relations
+% --------------------------------------------------------------------
+
+\newsavebox{\proof@lhsbox}
+\newsavebox{\proof@relbox}
+\newsavebox{\proof@rhsbox}
+
+% \Relation[group]{lhs}{operator}{rhs}
+% Does not terminate the line.
+
+\NewDocumentCommand{\Relation}{O{\proof@align} m m m}{%
+  \proof@prepare%
+  \leavevmode\unskip%
+  \begingroup%
+  \proof@newposition%
+  \xdef\proof@lastrelation{\proof@id}%
+  % Measure the natural position.
+  \zsavepos{proof-position-\proof@id}%
+  % Measure the natural widths.
+  \sbox{\proof@lhsbox}{$\displaystyle #2$}%
+  \sbox{\proof@relbox}{$#3$}%
+  \sbox{\proof@rhsbox}{$\displaystyle #4$}%
+  % Save the natural dimensions for the next compilation.
+  \immediate\write\@auxout{%
+    \string\proof@recordrelation%
+      {#1}{\proof@align}{\proof@id}%
+      {\number\wd\proof@lhsbox}%
+      {\number\wd\proof@relbox}%
+      {\number\wd\proof@rhsbox}%
+      {\number\dimexpr 2\proofoperatorskip\relax}%
+      {\number\proofrelationskip}%
+  }%
+  % Typeset the aligned relation.
+  \proof@tab{#1-start}{\proof@id}{\proofrelationskip}%
+  \proof@alignedbox{#1-lhs}{r}{\proof@lhsbox}%
+  \kern\proofoperatorskip%
+  \proof@alignedbox{#1-rel}{c}{\proof@relbox}%
+  \kern\proofoperatorskip%
+  \proof@alignedbox{#1-rhs}{l}{\proof@rhsbox}%
+  % Measure the actual end of the relation.
+  \zsavepos{proof-position-\proof@id-end}%
+  \endgroup%
+}
+
+
+% --------------------------------------------------------------------
+% Justifications
+% --------------------------------------------------------------------
+% \Justification{text} or \Justification*[r]{text}: end the line.
+% \Justification*[]{text} or \Justification*[h]{text}: do not end it.
+
+\NewDocumentCommand{\Justification}{s O{r} m}{%
+  \proof@prepare%
+  \leavevmode\unskip%
+  \begingroup%
+  \proof@newposition%
+  % Measure the position before inserting alignment spacing.
+  \zsavepos{proof-position-\proof@id}%
+  \immediate\write\@auxout{%
+    \string\proof@recordjustification%
+      {\proof@align}{\proof@align}{\proof@id}%
+      {\proof@lastrelation}%
+      {\number\proofjustificationskip}%
+  }%
+  \proof@tab%
+    {\proof@align-justification}%
+    {\proof@id}%
+    {\proofjustificationskip}%
+  #3%
+  \endgroup%
+  \IfBooleanTF{#1}{%
+    \ifstrequal{#2}{r}{\strut\par}{}%
+  }{%
+    \strut\par%
+  }%
+}
+
+% --------------------------------------------------------------------
+% Algorithm lifecycle
+% --------------------------------------------------------------------
+
+\AtBeginEnvironment{algorithm}{%
+  \stepcounter{proofalignment}%
+  \gdef\proof@lastrelation{0}%
+}
+
+\apptocmd{\@algocf@start}{%
+  \zsavepos{\proof@align-origin}%
+}{}{%
+  \PackageError{myproof}{Cannot patch algorithm2e}{}%
+}
+
+
+\endinput

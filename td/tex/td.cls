@@ -54,7 +54,7 @@
 \RequirePackage{xfp}
 \RequirePackage{geometry}
 \RequirePackage{newtxtext}
-\RequirePackage{newtxmath}
+\RequirePackage[amsthm]{newtxmath}
 \RequirePackage{fancyhdr}
 \RequirePackage{enumitem}
 \RequirePackage{amsmath}
@@ -237,6 +237,7 @@
 \newcounter{tdcls@nextsession}
 \setcounter{tdcls@nextsession}{1}
 \newcounter{tdcls@unit}
+\newcounter{tdcls@session}
 
 \newcommand\tdcls@currentnumerosession{}
 
@@ -254,6 +255,7 @@
 \providecommand\inserttypesession{Séance de Travaux Dirigés}
 \providecommand\runningtypesession{TD}
 \NewDocumentCommand\typesession{o m}{%
+  \clearpage
   \tdcls@set@longshort\inserttypesession\runningtypesession{#1}{#2}%
 }
 \if@tdcls@examoption\typesession{Examen}\fi
@@ -280,7 +282,10 @@
   \IfBooleanTF{#1}{%
     \gdef\tdcls@currentnumerosession{}%
   }{%
-    \xdef\tdcls@currentnumerosession{\thetdcls@nextsession}%
+    \setcounter{tdcls@session}{\value{tdcls@nextsession}}%
+    \addtocounter{tdcls@session}{-1}%
+    \refstepcounter{tdcls@session}%
+    \xdef\tdcls@currentnumerosession{\thetdcls@session}%
     \stepcounter{tdcls@nextsession}%
   }%
 
@@ -431,6 +436,7 @@
 
 % Exercice environnement
 
+\newcommand{\exercisetitleprefix}{}
 \newcounter{tdcls@exercice}
 
 \providecommand\insertexercisenumber{%
@@ -448,7 +454,7 @@
   \par\addvspace{5mm}%
   \refstepcounter{tdcls@exercice}%
   \edef\tdcls@questionprefix{\arabic{tdcls@exercice}}%
-  \noindent\textbf{\color{charcoal!85}\tdcls@exercisename~\insertexercisenumber\IfNoValueTF{#1}{}{~(#1)}.}%
+  \noindent\textbf{\color{charcoal!85}\tdcls@exercisename~\insertexercisenumber\IfNoValueTF{#1}{}{~(\exercisetitleprefix#1)}.}%
   \tdcls@draw@exercisegrade%
   \par\vspace{2mm}%
 }{%
