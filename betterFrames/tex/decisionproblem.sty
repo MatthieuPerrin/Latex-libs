@@ -7,22 +7,38 @@
 \RequirePackage{xcolor}
 \RequirePackage{tikz}
 
+\usetikzlibrary{calc}
+
 % ----------------------------------------
 % Configuration
 % ----------------------------------------
 
 % Example: \renewcommand\ProblemeLabelStyle{\sffamily\color{blue}}
 \providecommand\ProblemeLabelStyle{\bfseries}
+\providecommand\ProblemeTypeStyle{\ProblemeLabelStyle}
+
+\newlength\problem@bodyheight
+\newlength\problem@bandwidth
+\setlength\problem@bandwidth{16pt}
+\newlength\problem@bandheight
 
 \tikzset{
-  every problem title/.style={
+  every problem/.style={
     rounded corners,
-    fill=black!10,
     draw,
   },
   every problem body/.style={
-    rounded corners,
-    draw,
+    every problem,
+  },
+  every problem title/.style={
+    every problem,
+    fill=black!10,
+  },
+  every problem type/.style={
+    every problem title,
+    font=\ProblemeTypeStyle,
+    inner xsep=3pt,
+    inner ysep=0pt,
   },
 }
 
@@ -75,9 +91,10 @@
   \backgroundpath{
     \pgfpathmoveto{\problem@northwest}
     \pgfpathlineto{\southwest}
+    \pgfsetcornersarced{\pgfpointorigin}
     \pgfpathlineto{\problem@southeast}
     \pgfpathlineto{\northeast}
-    \pgfpathlineto{\problem@northwest}
+    \pgfpathclose
   }
 }
 
@@ -97,7 +114,7 @@
   \@for\problem@name:=Décider,Chercher,Vérifier,Instance,Question,Solution,Certificat\do{%
     \settowidth{\@tempdima}{\problem@label{\problem@name}}%
     \ifdim\@tempdima>\problem@labelwidth
-      \problem@labelwidth=\@tempdima
+    \problem@labelwidth=\@tempdima
     \fi
   }%
 }
@@ -117,15 +134,19 @@
   \noindent
   \begingroup
   \problem@measure
+  \settowidth{\problem@bandheight}{{\ProblemeTypeStyle #1}}%
+  \addtolength{\problem@bandheight}{6pt}%
   \begin{tikzpicture}[inner xsep=7pt, outer sep=0pt]%
     \node[problem@title, every problem title] (title) {%
-      \problem@item{#1}{\textsc{#4}}%
+      \textsc{#4}%
     };
-    \node[problem@body, text width=\dimexpr\linewidth-14pt-\pgflinewidth\relax,
-          every problem body, anchor=north west] (body) at (title.south west) {%
+    \node[problem@body, every problem body, text width=\dimexpr\linewidth-14.4pt-\problem@bandwidth\relax, anchor=north west, minimum height=\problem@bandheight]
+    (body) at (title.south west) {%
       \problem@item{#2}{#5}%
       \problem@item{#3}{#6}%
     };
+    \pgfextracty{\problem@bodyheight}{\pgfpointdiff{\pgfpointanchor{body}{south}}{\pgfpointanchor{body}{north}}}
+    \node[problem@title, every problem type, rotate=-90, minimum width=\problem@bodyheight, minimum height=\problem@bandwidth, anchor=south] (type) at (body.east) {#1};
   \end{tikzpicture}%
   \endgroup
   \par\addvspace{.5ex}%
