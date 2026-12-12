@@ -1,0 +1,142 @@
+% SPDX-License-Identifier: CC-BY-SA-4.0
+% Author: Matthieu Perrin
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{decisionproblem}[2026/12/12 Macros for decision problems]
+
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+
+% ----------------------------------------
+% Configuration
+% ----------------------------------------
+
+% Example: \renewcommand\ProblemeLabelStyle{\sffamily\color{blue}}
+\providecommand\ProblemeLabelStyle{\bfseries}
+
+\tikzset{
+  every problem title/.style={
+    rounded corners,
+    fill=black!10,
+    draw,
+  },
+  every problem body/.style={
+    rounded corners,
+    draw,
+  },
+}
+
+% ----------------------------------------
+% Internal: rectangular shapes
+% ----------------------------------------
+
+\providecommand\problem@rectangle{%
+  \inheritsavedanchors[from=rectangle]
+  \inheritanchorborder[from=rectangle]
+  \inheritanchor[from=rectangle]{center}
+  \inheritanchor[from=rectangle]{north}
+  \inheritanchor[from=rectangle]{south}
+  \inheritanchor[from=rectangle]{east}
+  \inheritanchor[from=rectangle]{west}
+  \inheritanchor[from=rectangle]{north west}
+  \inheritanchor[from=rectangle]{north east}
+  \inheritanchor[from=rectangle]{south west}
+  \inheritanchor[from=rectangle]{south east}
+}
+
+\providecommand\problem@northwest{%
+  \southwest
+  \pgf@xa=\pgf@x
+  \northeast
+  \pgf@x=\pgf@xa
+}
+
+\providecommand\problem@southeast{%
+  \southwest
+  \pgf@ya=\pgf@y
+  \northeast
+  \pgf@y=\pgf@ya
+}
+
+% Leave the bottom edge to the body.
+\pgfdeclareshape{problem@title}{
+  \problem@rectangle
+  \backgroundpath{
+    \pgfpathmoveto{\southwest}
+    \pgfpathlineto{\problem@northwest}
+    \pgfpathlineto{\northeast}
+    \pgfpathlineto{\problem@southeast}
+  }
+}
+
+% Keep the north-west corner square where the title meets the body.
+\pgfdeclareshape{problem@body}{
+  \problem@rectangle
+  \backgroundpath{
+    \pgfpathmoveto{\problem@northwest}
+    \pgfpathlineto{\southwest}
+    \pgfpathlineto{\problem@southeast}
+    \pgfpathlineto{\northeast}
+    \pgfpathlineto{\problem@northwest}
+  }
+}
+
+% ----------------------------------------
+% Internal: common label column
+% ----------------------------------------
+
+\newlength\problem@labelwidth
+
+\providecommand\problem@label[1]{%
+  {\ProblemeLabelStyle #1 :}\enspace
+}
+
+% Measure in the current font, including punctuation and spacing.
+\providecommand\problem@measure{%
+  \problem@labelwidth=0pt
+  \@for\problem@name:=Décider,Chercher,Vérifier,Instance,Question,Solution,Certificat\do{%
+    \settowidth{\@tempdima}{\problem@label{\problem@name}}%
+    \ifdim\@tempdima>\problem@labelwidth
+      \problem@labelwidth=\@tempdima
+    \fi
+  }%
+}
+
+\providecommand\problem@item[2]{%
+  \hangindent=\problem@labelwidth
+  \noindent\makebox[\problem@labelwidth][r]{\problem@label{#1}}%
+  \ignorespaces#2\par
+}
+
+% ----------------------------------------
+% Internal: title and body
+% ----------------------------------------
+
+\providecommand\problem@generic[6]{%
+  \par\addvspace{1ex}%
+  \noindent
+  \begingroup
+  \problem@measure
+  \begin{tikzpicture}[inner xsep=7pt, outer sep=0pt]%
+    \node[problem@title, every problem title] (title) {%
+      \problem@item{#1}{\textsc{#4}}%
+    };
+    \node[problem@body, text width=\dimexpr\linewidth-14pt-\pgflinewidth\relax,
+          every problem body, anchor=north west] (body) at (title.south west) {%
+      \problem@item{#2}{#5}%
+      \problem@item{#3}{#6}%
+    };
+  \end{tikzpicture}%
+  \endgroup
+  \par\addvspace{.5ex}%
+}
+
+% ----------------------------------------
+% Public commands: {name}{instance}{question, solution or certificate}
+% ----------------------------------------
+
+\providecommand\Probleme            {\problem@generic{Décider} {Instance}{Question}}
+\providecommand\ProblemeRecherche   {\problem@generic{Chercher}{Instance}{Solution}}
+\providecommand\ProblemeVerification{\problem@generic{Vérifier}{Instance}{Certificat}}
+
+\endinput

@@ -12,7 +12,7 @@
 
 \newcommand\quote@style@quote[1]{\fontfamily{LinuxLibertineT-LF}\fontsize{40}{0}\selectfont\kern-3pt#1\kern-3pt}
 \newcommand\quote@style@name[1]{#1}
-\newcommand\quote@style@text[1]{\textit{#1}}
+\newcommand\quote@style@text[1]{\itshape}
 \newcommand\quote@style@width{\textwidth}
 \newsavebox{\quote@box}
 
@@ -22,10 +22,10 @@
   \sbox{\quote@box}{\quote@style@quote{\guillemotleft}}%
   \edef\quote@width{\the\linewidth}%
   \begin{tikzpicture}
-    \node[inner xsep=0pt, inner ysep=0pt, outer sep=0pt, align=center,
-      minimum height=\dimexpr\ht\quote@box+\dp\quote@box\relax] (quote@text) {%
+    \node[inner sep=0pt, outer sep=0pt, minimum height=\dimexpr\ht\quote@box+\dp\quote@box\relax] (quote@text) {%
       \begin{varwidth}{\quote@width}%
-        \noindent\quote@style@text{\ignorespaces#3\unskip}%
+        \quote@style@text
+        \ignorespaces#3\unskip
       \end{varwidth}%
     };
     \node[#1,          anchor=north east, inner xsep=0pt, inner ysep=0pt, outer sep=0pt] at ([yshift=-4pt]quote@text.south east) {\quote@style@name{#2}};
@@ -216,15 +216,15 @@
 \newcommand\footnoterefjava[1]{\footnoteref[\jfile]{#1}}
 \newcommand\footnoterefcpp[1]{\footnoteref[\cfile]{#1}}
 
-\newcommand\Minibox[1]{
-  \begin{center}
-    \begin{minipage}{14cm}
-      \begin{problembox}
-        #1
-      \end{problembox}
-    \end{minipage}
-  \end{center}
-}
+%\newcommand\Minibox[1]{
+%  \begin{center}
+%    \begin{minipage}{14cm}
+%      \begin{problembox}
+%        #1
+%      \end{problembox}
+%    \end{minipage}
+%  \end{center}
+%}
 
 
 \newcommand{\citem}{}

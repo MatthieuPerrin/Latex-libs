@@ -32,7 +32,7 @@
 \newcommand\dominos@HDomino[3]{%
   \begingroup%
   \setlength{\dominos@height}{\dimexpr \dominoHeightFactor\fontdimen6\font \relax}%
-  \begin{tikzpicture}[baseline=\dimexpr0.3\dominos@height\relax]
+  \begin{tikzpicture}[baseline=\dimexpr0.3\dominos@height\relax, sharp corners]
     \begin{scope}
       \clip (0,0) rectangle (#1,\dominos@height);
       \fill[domino top, domino] (0,0) rectangle (2*#1,\dominos@height);
@@ -55,7 +55,7 @@
 \newcommand\dominos@VDomino[3]{%
   \begingroup%
   \setlength{\dominos@height}{\dimexpr \dominoHeightFactor\fontdimen6\font \relax}%
-  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center]
+  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center, sharp corners]
     \begin{scope}
       \clip (0,0) rectangle (#1, \dominos@height);
       \fill[domino bottom, domino] (0, 0) rectangle (#1, 2\dominos@height);
@@ -92,7 +92,7 @@
 \newcommand\dominos@VContextL[3]{%
   \begingroup%
   \setlength{\dominos@height}{\dimexpr \dominoHeightFactor\fontdimen6\font \relax}%
-  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center]
+  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center, sharp corners]
     \begin{scope}
       \clip (0,0) rectangle (#1, \dominos@height);
       \fill[domino bottom,domino] (0, 2\dominos@height) -- (#1, 2\dominos@height) -- (#1, 0) -- (0, 0);
@@ -111,7 +111,7 @@
 \newcommand\dominos@VContextC[3]{%
   \begingroup%
   \setlength{\dominos@height}{\dimexpr \dominoHeightFactor\fontdimen6\font \relax}%
-  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center]
+  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center, sharp corners]
     \begin{scope}
       \clip (0,0) rectangle (#1, \dominos@height);
       \fill[domino bottom] (0,0) rectangle (#1, 2\dominos@height);
@@ -130,7 +130,7 @@
 \newcommand\dominos@VContextR[3]{%
   \begingroup%
   \setlength{\dominos@height}{\dimexpr \dominoHeightFactor\fontdimen6\font \relax}%
-  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center]
+  \begin{tikzpicture}[baseline=\dimexpr0.75\dominos@height\relax,anchor=center, sharp corners]
     \begin{scope}
       \clip (0,0) rectangle (#1, \dominos@height);
       \fill[domino bottom,domino] (#1, 2\dominos@height) -- (0, 2\dominos@height) -- (0, 0) -- (#1, 0);
