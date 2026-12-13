@@ -8,14 +8,15 @@
 % Configuration
 % ----------------------------------------
 
-% Example: \renewcommand\ProblemeLabelStyle{\sffamily\color{blue}}
+\newlength\ProblemeItemSep
+\setlength\ProblemeItemSep{.8ex}
 \providecommand\ProblemeLabelStyle{\bfseries}
 
 \tikzset{
   every problem/.style={rounded corners, draw},
   every problem title/.style={every problem, fill=black!10},
   every problem body/.style={every problem},
-  problem@body@style/.style={text width=\dimexpr\linewidth-2\pgfkeysvalueof{/pgf/inner xsep}-\pgflinewidth\relax, anchor=north west},
+  problem@body@style/.style={text width=\dimexpr\linewidth-\pgfkeysvalueof{/pgf/inner xsep}*2-\pgflinewidth\relax, anchor=north west, outer sep=0pt},
 }
 
 % ----------------------------------------
@@ -37,17 +38,17 @@
 }
 
 \providecommand\problem@northwest{%
-  \southwest
-  \pgf@xa=\pgf@x
-  \northeast
-  \pgf@x=\pgf@xa
+  \southwest%
+  \pgf@xa=\pgf@x%
+  \northeast%
+  \pgf@x=\pgf@xa%
 }
 
 \providecommand\problem@southeast{%
-  \southwest
-  \pgf@ya=\pgf@y
-  \northeast
-  \pgf@y=\pgf@ya
+  \southwest%
+  \pgf@ya=\pgf@y%
+  \northeast%
+  \pgf@y=\pgf@ya%
 }
 
 % Leave the bottom edge to the body.
@@ -126,13 +127,20 @@
 \long\def\problem@collect#1,#2\@nil#3{%
   \settowidth{\@tempdima}{\problem@label{#1}}%
   \ifdim\@tempdima>\problem@labelwidth
-    \problem@labelwidth=\@tempdima
+  \problem@labelwidth=\@tempdima
   \fi
-  \problem@rows=\expandafter{\the\problem@rows\problem@item{#1}{#3}}%
+  \problem@rows=\expandafter{%
+    \the\problem@rows
+    \problem@item{#1}{#3}%
+  }%
   \if\relax\detokenize{#2}\relax
-    \let\problem@next\problem@render
+  \let\problem@next\problem@render
   \else
-    \def\problem@next{\problem@collect#2\@nil}%
+  \problem@rows=\expandafter{%
+    \the\problem@rows
+    \vspace{\ProblemeItemSep}%
+  }%
+  \def\problem@next{\problem@collect#2\@nil}%
   \fi
   \problem@next
 }
