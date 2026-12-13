@@ -1,13 +1,8 @@
-% SPDX-License-Identifier: CC-BY-SA-4.0
-% Author: Matthieu Perrin
-
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{decisionproblem}[2026/12/12 Macros for decision problems]
+\ProvidesPackage{decisionproblem}[2026/12/13 Macros for decision problems]
 
 \RequirePackage{xcolor}
 \RequirePackage{tikz}
-
-\usetikzlibrary{calc}
 
 % ----------------------------------------
 % Configuration
@@ -15,31 +10,12 @@
 
 % Example: \renewcommand\ProblemeLabelStyle{\sffamily\color{blue}}
 \providecommand\ProblemeLabelStyle{\bfseries}
-\providecommand\ProblemeTypeStyle{\ProblemeLabelStyle}
-
-\newlength\problem@bodyheight
-\newlength\problem@bandwidth
-\setlength\problem@bandwidth{16pt}
-\newlength\problem@bandheight
 
 \tikzset{
-  every problem/.style={
-    rounded corners,
-    draw,
-  },
-  every problem body/.style={
-    every problem,
-  },
-  every problem title/.style={
-    every problem,
-    fill=black!10,
-  },
-  every problem type/.style={
-    every problem title,
-    font=\ProblemeTypeStyle,
-    inner xsep=3pt,
-    inner ysep=0pt,
-  },
+  every problem/.style={rounded corners, draw},
+  every problem title/.style={every problem, fill=black!10},
+  every problem body/.style={every problem},
+  problem@body@style/.style={text width=\dimexpr\linewidth-2\pgfkeysvalueof{/pgf/inner xsep}-\pgflinewidth\relax, anchor=north west},
 }
 
 % ----------------------------------------
@@ -75,7 +51,7 @@
 }
 
 % Leave the bottom edge to the body.
-\pgfdeclareshape{problem@title}{
+\pgfdeclareshape{problem@title@shape}{
   \problem@rectangle
   \backgroundpath{
     \pgfpathmoveto{\southwest}
@@ -86,78 +62,94 @@
 }
 
 % Keep the north-west corner square where the title meets the body.
-\pgfdeclareshape{problem@body}{
+\pgfdeclareshape{problem@body@shape}{
   \problem@rectangle
   \backgroundpath{
     \pgfpathmoveto{\problem@northwest}
     \pgfpathlineto{\southwest}
-    \pgfsetcornersarced{\pgfpointorigin}
     \pgfpathlineto{\problem@southeast}
     \pgfpathlineto{\northeast}
+    \pgfsetcornersarced{\pgfpointorigin}
     \pgfpathclose
   }
 }
 
 % ----------------------------------------
-% Internal: common label column
+% Labels and hanging indentation
 % ----------------------------------------
 
 \newlength\problem@labelwidth
+\newlength\problem@indent
+\newtoks\problem@rows
 
 \providecommand\problem@label[1]{%
-  {\ProblemeLabelStyle #1 :}\enspace
-}
-
-% Measure in the current font, including punctuation and spacing.
-\providecommand\problem@measure{%
-  \problem@labelwidth=0pt
-  \@for\problem@name:=Décider,Chercher,Vérifier,Instance,Question,Solution,Certificat\do{%
-    \settowidth{\@tempdima}{\problem@label{\problem@name}}%
-    \ifdim\@tempdima>\problem@labelwidth
-    \problem@labelwidth=\@tempdima
-    \fi
-  }%
+  {\ProblemeLabelStyle\ignorespaces#1 :}\enspace
 }
 
 \providecommand\problem@item[2]{%
-  \hangindent=\problem@labelwidth
-  \noindent\makebox[\problem@labelwidth][r]{\problem@label{#1}}%
-  \ignorespaces#2\par
+  \problem@indent=.3\problem@labelwidth
+  \@ifnextchar\begin
+    {\problem@indent=\problem@labelwidth\relax\problem@row{#1}}%
+    {\problem@row{#1}}%
+  #2\problem@stop%
 }
 
-% ----------------------------------------
-% Internal: title and body
-% ----------------------------------------
-
-\providecommand\problem@generic[6]{%
-  \par\addvspace{1ex}%
+\long\def\problem@row#1#2\problem@stop{%
   \noindent
-  \begingroup
-  \problem@measure
-  \settowidth{\problem@bandheight}{{\ProblemeTypeStyle #1}}%
-  \addtolength{\problem@bandheight}{6pt}%
-  \begin{tikzpicture}[inner xsep=7pt, outer sep=0pt]%
-    \node[problem@title, every problem title] (title) {%
-      \textsc{#4}%
-    };
-    \node[problem@body, every problem body, text width=\dimexpr\linewidth-14.4pt-\problem@bandwidth\relax, anchor=north west, minimum height=\problem@bandheight]
-    (body) at (title.south west) {%
-      \problem@item{#2}{#5}%
-      \problem@item{#3}{#6}%
-    };
-    \pgfextracty{\problem@bodyheight}{\pgfpointdiff{\pgfpointanchor{body}{south}}{\pgfpointanchor{body}{north}}}
-    \node[problem@title, every problem type, rotate=-90, minimum width=\problem@bodyheight, minimum height=\problem@bandwidth, anchor=south] (type) at (body.east) {#1};
-  \end{tikzpicture}%
-  \endgroup
-  \par\addvspace{.5ex}%
+  \makebox[\problem@indent][l]{%
+    \makebox[\problem@labelwidth][r]{\problem@label{#1}}%
+  }%
+  \begin{minipage}[t]{\dimexpr\linewidth-\problem@indent\relax}%
+    \raggedright
+    \hangindent=\dimexpr\problem@labelwidth-\problem@indent\relax
+    \hangafter=-1
+    \ignorespaces#2%
+  \end{minipage}%
+  \par
 }
 
 % ----------------------------------------
-% Public commands: {name}{instance}{question, solution or certificate}
+% Collect one argument per label
 % ----------------------------------------
 
-\providecommand\Probleme            {\problem@generic{Décider} {Instance}{Question}}
-\providecommand\ProblemeRecherche   {\problem@generic{Chercher}{Instance}{Solution}}
-\providecommand\ProblemeVerification{\problem@generic{Vérifier}{Instance}{Certificat}}
+\providecommand\NewProblemType[2]{%
+  \par\addvspace{1ex}%
+  \begingroup
+  \def\problem@titletext{#2}%
+  \problem@labelwidth=0pt
+  \problem@rows={}%
+  \problem@collect#1,\@nil
+}
+
+% #1 current label, #2 remaining labels, #3 current content.
+% Store the content without expanding it.
+\long\def\problem@collect#1,#2\@nil#3{%
+  \settowidth{\@tempdima}{\problem@label{#1}}%
+  \ifdim\@tempdima>\problem@labelwidth
+    \problem@labelwidth=\@tempdima
+  \fi
+  \problem@rows=\expandafter{\the\problem@rows\problem@item{#1}{#3}}%
+  \if\relax\detokenize{#2}\relax
+    \let\problem@next\problem@render
+  \else
+    \def\problem@next{\problem@collect#2\@nil}%
+  \fi
+  \problem@next
+}
+
+% ----------------------------------------
+% Draw the title and body
+% ----------------------------------------
+
+\providecommand\problem@render{%
+  \noindent
+  \begin{tikzpicture}%
+    \node[problem@title@shape, every problem title]   (title) {\textsc{\problem@titletext}};
+    \node[problem@body@shape, every problem body, problem@body@style] (body) at (title.south west) {\the\problem@rows};
+  \end{tikzpicture}%
+  \par
+  \endgroup
+  \addvspace{.5ex}%
+}
 
 \endinput
