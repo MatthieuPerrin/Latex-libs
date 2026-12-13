@@ -9,8 +9,8 @@
 \RequirePackage{tikz}
 
 \newcommand\myRec[1][]{%
-  \begin{tikzpicture}%
-    \fill[rounded corners=2,#1] (0,0) -- (0.0,0.3) -- (0.28,0.15) -- cycle;%
+  \begin{tikzpicture}[baseline={(0,-.6ex)}]%
+    \fill[outer sep=0pt,rounded corners=2,#1] (0,-0.15) -- (0.0,0.15) -- (0.28,0) -- cycle;%
   \end{tikzpicture}%
 }
 

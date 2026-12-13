@@ -8,15 +8,29 @@
 % Configuration
 % ----------------------------------------
 
+\newsavebox\problem@bodybox
+\newlength\problem@textwidth
 \newlength\ProblemeItemSep
 \setlength\ProblemeItemSep{.8ex}
 \providecommand\ProblemeLabelStyle{\bfseries}
 
+
 \tikzset{
   every problem/.style={rounded corners, draw},
-  every problem title/.style={every problem, fill=black!10},
-  every problem body/.style={every problem},
-  problem@body@style/.style={text width=\dimexpr\linewidth-\pgfkeysvalueof{/pgf/inner xsep}*2-\pgflinewidth\relax, anchor=north west, outer sep=0pt},
+  every problem title/.style={fill=black!10},
+  every problem body/.style={},
+  problem@title@style/.style={
+    problem@title@shape,
+    every problem,
+    every problem title,
+  },
+  problem@body@style/.style={
+    problem@body@shape,
+    every problem,
+    every problem body,
+    anchor=north west,
+    outer sep=0pt,
+  },
 }
 
 % ----------------------------------------
@@ -87,13 +101,45 @@
   {\ProblemeLabelStyle\ignorespaces#1 :}\enspace
 }
 
+%\providecommand\problem@item[2]{%
+%  \problem@indent=.3\problem@labelwidth
+%  \@ifnextchar\begin
+%    {\problem@indent=\problem@labelwidth\relax\problem@row{#1}}%
+%    {\problem@row{#1}}%
+%  #2\problem@stop%
+%}
+
+\newsavebox\problem@tag
+
 \providecommand\problem@item[2]{%
   \problem@indent=.3\problem@labelwidth
   \@ifnextchar\begin
-    {\problem@indent=\problem@labelwidth\relax\problem@row{#1}}%
+    {\problem@env{#1}}%
     {\problem@row{#1}}%
-  #2\problem@stop%
+  #2\problem@stop
 }
+
+\long\def\problem@env#1\begin#2#3\problem@stop{%
+  \problem@indent=\problem@labelwidth
+  \def\problem@name{#2}%
+  \def\problem@listname{itemize}%
+  \ifx\problem@name\problem@listname
+    \sbox{\problem@tag}{\problem@label{#1}}%
+    \noindent\hspace*{\problem@indent}%
+    \begin{minipage}[t]{\dimexpr\linewidth-\problem@indent\relax}%
+      \raggedright
+      \AddToHookNext{para/begin}{%
+        \llap{\usebox{\problem@tag}\hskip\leftmargin}%
+      }%
+      \begin{#2}#3%
+    \end{minipage}%
+    \par
+  \else
+    \problem@row{#1}\begin{#2}#3\problem@stop
+  \fi
+}
+
+
 
 \long\def\problem@row#1#2\problem@stop{%
   \noindent
@@ -150,14 +196,22 @@
 % ----------------------------------------
 
 \providecommand\problem@render{%
+  \sbox{\problem@bodybox}{\tikz\node[problem@body@style] {};}%
+  \setlength\problem@textwidth{\dimexpr\linewidth-\wd\problem@bodybox\relax}%
+  \sbox{\problem@bodybox}{%
+    \begin{minipage}{\problem@textwidth}%
+      \the\problem@rows
+    \end{minipage}%
+  }%
   \noindent
   \begin{tikzpicture}%
-    \node[problem@title@shape, every problem title]   (title) {\textsc{\problem@titletext}};
-    \node[problem@body@shape, every problem body, problem@body@style] (body) at (title.south west) {\the\problem@rows};
+    \node[problem@title@style] (title)                      {\textsc{\problem@titletext}};
+    \node[problem@body@style]  (body) at (title.south west) {\usebox{\problem@bodybox}};
   \end{tikzpicture}%
   \par
   \endgroup
   \addvspace{.5ex}%
 }
+
 
 \endinput
