@@ -17,12 +17,12 @@
   \@ifclasswith{beamer}{handout}{#1}{#2}%
 }
 
+\newcommand<>\alwaysinvisible[1]{\invisible{#1}}
 \newcommand<>\nothing[1]{}
 \newcommand<>\altinverse[2]{#2}
 \ifhandout{
   \let\onlyb\nothing
-  \let\uncoverb\nothing
-  \let\uncoverb\nothing
+  \let\uncoverb\alwaysinvisible
   \let\altb\altinverse
   %
   \let\onlyh\only
@@ -34,7 +34,7 @@
   \let\altb\alt
   %
   \let\onlyh\nothing
-  \let\uncoverh\nothing
+  \let\uncoverh\alwaysinvisible
   \let\alth\altinverse
 }
 

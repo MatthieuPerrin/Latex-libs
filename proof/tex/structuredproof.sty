@@ -27,21 +27,38 @@
 \setlength{\proofjustificationskip}{1em}
 
 % Theorems and proofs
+\NewDocumentCommand{\providetheorem}{s m o m o}{%
+  \@ifundefined{#2}{%
+    \IfBooleanTF{#1}{%
+      \newtheorem*{#2}{#4}%
+    }{%
+      \IfNoValueTF{#3}{%
+        \IfNoValueTF{#5}{%
+          \newtheorem{#2}{#4}%
+        }{%
+          \newtheorem{#2}{#4}[#5]%
+        }%
+      }{%
+        \newtheorem{#2}[#3]{#4}%
+      }%
+    }%
+  }{}%
+}
 
 \theoremstyle{plain}
-\newtheorem{theorem}{Théorème}
-\newtheorem{lemma}[theorem]{Lemme}
-\newtheorem{proposition}[theorem]{Proposition}
-\newtheorem{corollary}[theorem]{Corollaire}
-\newtheorem{property}[theorem]{Propriété}
+\providetheorem{theorem}{Théorème}
+\providetheorem{lemma}[theorem]{Lemme}
+\providetheorem{proposition}[theorem]{Proposition}
+\providetheorem{corollary}[theorem]{Corollaire}
+\providetheorem{property}[theorem]{Propriété}
 
 \theoremstyle{definition}
-\newtheorem{definition}[theorem]{Définition}
-\newtheorem{notation}[theorem]{Notation}
-\newtheorem{example}[theorem]{Exemple}
+\providetheorem{definition}[theorem]{Définition}
+\providetheorem{notation}[theorem]{Notation}
+\providetheorem{example}[theorem]{Exemple}
 
 \theoremstyle{remark}
-\newtheorem*{remark}{Remarque}
+\providetheorem*{remark}{Remarque}
 
 \renewcommand{\proofname}{Démonstration}
 
@@ -49,6 +66,7 @@
   \begingroup
   \setlength{\algomargin}{0pt}%
   \begin{algorithm}[H]
+    \setlength{\hsize}{\linewidth}%
     \SetNlSty{textnormal}{(}{)}%
     \DontPrintSemicolon
     #2%
@@ -63,6 +81,7 @@
   \begingroup
   \setlength{\algomargin}{0pt}%
   \begin{algorithm}[H]
+    \setlength{\hsize}{\linewidth}%
     \SetNlSty{textnormal}{(}{)}%
     \DontPrintSemicolon
     #2%
@@ -102,6 +121,7 @@
 \SetProofKw{\Donc}{Donc}
 \SetProofKw{\Or}{Or}
 \SetProofKw{\Par}{Par}
+\SetProofKw{\Car}{Car}
 \SetProofKw{\Comme}{Comme}
 \SetProofKw{\OnA}{On a}
 
