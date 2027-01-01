@@ -3,6 +3,7 @@
 
 \RequirePackage{xcolor}
 \RequirePackage{tikz}
+\RequirePackage{microtype}
 
 % ----------------------------------------
 % Configuration
@@ -205,13 +206,67 @@
   }%
   \noindent
   \begin{tikzpicture}%
-    \node[problem@title@style] (title)                      {\textsc{\problem@titletext}};
+    \node[problem@title@style] (title)                      {\problem@titletext};
     \node[problem@body@style]  (body) at (title.south west) {\usebox{\problem@bodybox}};
   \end{tikzpicture}%
   \par
   \endgroup
   \addvspace{.5ex}%
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+% Styles par défaut
+\newcommand{\ClassStyle}[1]{\textrm{\textup{\textsc{\textls[-20]{#1}}}}}
+\newcommand{\ProblemStyle}[1]{\textsf{\textup{\textsc{#1}}}}
+
+
+
+
+% Déclaration des problèmes
+\newcommand{\SetKwProblem}[2]{%
+  \expandafter\newcommand\csname #1\endcsname[1][]{%
+    \ProblemStyle{#2}%
+    \if\relax\detokenize{##1}\relax
+    \else
+      \ensuremath{_{##1}}%
+    \fi
+  }%
+}
+
+% Déclaration des classes
+\newcommand{\SetKwClass}[2]{%
+  \expandafter\newcommand\csname #1\endcsname{%
+    \ClassStyle{#2}%
+  }%
+}
+
+% Opérateurs sur les problèmes
+\newcommand{\ALPHABET}[1]{\ensuremath{\Sigma(#1)}}
+\newcommand{\INST}[1]{\ensuremath{\mathcal{I}(#1)}}
+\newcommand{\POS}[1]{\ensuremath{\textsc{pos}(#1)}}
+\newcommand{\NEG}[1]{\ensuremath{\textsc{neg}(#1)}}
+
+% Opérateurs sur les classes
+\newcommand{\Co}[1]{\ClassStyle{co-}#1}
+\newcommand{\Hard}[1]{#1\ClassStyle{-difficile}}
+\newcommand{\Complete}[1]{#1\ClassStyle{-complet}}
+
+
 
 
 \endinput

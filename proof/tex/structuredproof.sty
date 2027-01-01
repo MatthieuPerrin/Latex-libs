@@ -468,8 +468,9 @@
   \proof@set{#3-position}{%
     \proof@position{#2}{proof-position-#3}%
   }%
-  \proof@max{#1-start}{\proof@get{#3-position}+#8}%
-  \proof@max{#1-lhs}{#4}%
+  % Align the right edge of the lhs. Its width and the prefix
+  % position must come from the same line before taking the maximum.
+  \proof@max{#1-lhs-end}{\proof@get{#3-position}+#8+#4}%
   \proof@max{#1-rel}{#5}%
   \proof@max{#1-rhs}{#6}%
   \proof@max{#1-spacing}{#7}%
@@ -481,8 +482,7 @@
 
 \newcommand{\proof@relationend}[1]{%
   \numexpr%
-    \proof@get{#1-start}%
-    +\proof@get{#1-lhs}%
+    \proof@get{#1-lhs-end}%
     +\proof@get{#1-rel}%
     +\proof@get{#1-rhs}%
     +\proof@get{#1-spacing}%
@@ -549,9 +549,10 @@
 
 % Move to a target position, with a minimum spacing.
 
-\newcommand{\proof@tab}[3]{%
+% #4 is the natural width preceding the alignment point.
+\newcommand{\proof@tab}[4]{%
   \proof@padding=\dimexpr%
-    \proof@get{#1}sp-\proof@get{#2-position}sp%
+    \proof@get{#1}sp-\proof@get{#2-position}sp-#4%
   \relax%
   \ifdim\proof@padding<#3\relax%
     \proof@padding=#3\relax%
@@ -603,8 +604,8 @@
       {\number\proofrelationskip}%
   }%
   % Typeset the aligned relation.
-  \proof@tab{#1-start}{\proof@id}{\proofrelationskip}%
-  \proof@alignedbox{#1-lhs}{r}{\proof@lhsbox}%
+  \proof@tab{#1-lhs-end}{\proof@id}{\proofrelationskip}{\wd\proof@lhsbox}%
+  \usebox{\proof@lhsbox}%
   \kern\proofoperatorskip%
   \proof@alignedbox{#1-rel}{c}{\proof@relbox}%
   \kern\proofoperatorskip%
@@ -637,7 +638,7 @@
   \proof@tab%
     {\proof@align-justification}%
     {\proof@id}%
-    {\proofjustificationskip}%
+    {\proofjustificationskip}{0pt}%
   #3%
   \endgroup%
   \IfBooleanTF{#1}{%

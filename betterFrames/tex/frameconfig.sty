@@ -156,5 +156,44 @@
   \lstinputlisting[gobble=0,#1]{\csname tf@listing@#2\endcsname}%
 }
 
+
+
+
+
+% Frame annotations
+\newcommand{\tf@annotation}{}
+
+\pgfkeys{
+  /frame annotation/.is family,
+  /frame annotation,
+  x/.initial=-3mm,
+  y/.initial=-5.5mm,
+  style/.style={
+    anchor=north east,
+    inner sep=0pt,
+%   text=structure,
+%   font=\LARGE
+  },
+}
+
+\newcommand{\SetFrameAnnotation}[2][]{%
+  \pgfkeys{/frame annotation/.cd, #1}%
+  \renewcommand{\tf@annotation}{#2}%
+}
+
+\newcommand{\tf@annotation@draw}{%
+  \ifdefempty{\tf@annotation}{}{%
+    \hbox to 0pt{%
+      \begin{tikzpicture}[remember picture, overlay]
+        \node[/frame annotation/style] at ([xshift=\pgfkeysvalueof{/frame annotation/x}, yshift=\pgfkeysvalueof{/frame annotation/y}] current page.north east) {\tf@annotation};
+      \end{tikzpicture}%
+      \hss
+    }%
+    \nointerlineskip
+  }%
+}
+
+\AtBeginEnvironment{beamer@framepauses}{\tf@annotation@draw}
+
 \endinput
 
